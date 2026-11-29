@@ -562,14 +562,12 @@ Everything rolled up from the 4.x series is documented in the previous section b
 ## Installation
 
 ```bash
-pnpm add @seed-ship/mcp-ui-solid
+pnpm add @seed-ship/mcp-ui-solid@8.0.0 solid-js@2.0.4 @solidjs/web@2.0.4
 # or
-npm install @seed-ship/mcp-ui-solid
-# default `latest` is the Solid 1 line; for Solid 2 use the pinned command
-# from the compatibility matrix at the top of this file
+npm install @seed-ship/mcp-ui-solid@8.0.0 solid-js@2.0.4 @solidjs/web@2.0.4
 ```
 
-**Peer dependencies:** `solid-js` and `@solidjs/web`, pinned exactly per release for the 8.x Solid 2 line (see the compatibility matrix at the top of this file); `7.x` uses `solid-js` ^1.9.0.
+**Peer dependencies:** `solid-js` and `@solidjs/web`, pinned exactly per release for the 8.x Solid 2 line (see the compatibility matrix at the top of this file); Solid 1 hosts must pin the renderer to `7.0.0`, which peers `solid-js` ^1.9.0.
 
 **Optional peer deps** (install as needed):
 - `chart.js` — native chart rendering
@@ -577,7 +575,7 @@ npm install @seed-ship/mcp-ui-solid
 - `highlight.js` — code syntax highlighting
 - `protomaps-leaflet` — PMTiles vector tiles
 - `@duckdb/duckdb-wasm` — DuckDB plugin
-- `@tanstack/solid-virtual` — table virtualization
+- `@tanstack/virtual-core@3.13.18` — table virtualization
 
 ### Tailwind CSS v4 consumers
 
@@ -588,7 +586,7 @@ host must scan the package's source for classes to generate, by adding an
 
 ```css
 /* recommended when the host resolves with the `solid` export condition
-   (vite-plugin-solid) — the package is then consumed from src/ */
+   (@solidjs/vite-plugin) — the package is then consumed from src/ */
 @source "../../node_modules/@seed-ship/mcp-ui-solid/src/**/*.{ts,tsx}";
 
 /* for hosts WITHOUT the `solid` condition (plain bundlers/SSR frameworks
@@ -1351,20 +1349,11 @@ same thing: *"Must match CSP frame-src directive."*
 
 ## SSR Compatibility
 
-The published `dist/` is a DOM (client) Solid build — importing it directly
-on a server throws "Client-only API called on the server side." SSR is
-supported when the host instead compiles the package **from `src/`** via the
-`solid` export condition (`vite-plugin-solid`) and lists it in
-`ssr.noExternal`, e.g. in SolidStart's `app.config.ts`:
-
-```typescript
-export default defineConfig({
-  vite: {
-    resolve: { conditions: ['solid', 'development', 'browser'] },
-    ssr: { noExternal: ['@seed-ship/mcp-ui-solid'] },
-  },
-})
-```
+The package ships a browser build under `dist/` and a server build under
+`dist/server/`. Node and worker imports use the server entries. A Solid 2 host
+using `@solidjs/vite-plugin` can also compile the source entries through the
+`solid` condition. See the [Solid 2.0.4 qualification guide](./docs/SOLID2-STABLE-QUALIFICATION-2026-11-27.md)
+for the tested SSR and hydration setup.
 
 ### Sanitization contract (v6.19.0)
 

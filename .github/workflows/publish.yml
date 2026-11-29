@@ -56,7 +56,7 @@ jobs:
           node-version: '22'
           registry-url: 'https://registry.npmjs.org'
 
-      - name: Refuse prereleases and Solid 2 on the stable channel
+      - name: Verify the stable version and qualified Solid runtime
         run: node scripts/stable-release/verify.mjs
 
       - name: Get pnpm store directory

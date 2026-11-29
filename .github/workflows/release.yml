@@ -26,7 +26,7 @@ jobs:
         with:
           node-version: '22'
 
-      - name: Refuse prereleases and Solid 2 in stable GitHub releases
+      - name: Verify the stable version and qualified Solid runtime
         run: node scripts/stable-release/verify.mjs
 
       - name: Install dependencies

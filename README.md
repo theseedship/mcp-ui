@@ -1,18 +1,9 @@
 # MCP UI Components
 
-> **Solid 2.0.4 qualification candidate — 2026-11-27.** `8.0.0-solid2.5` moves
-> the exact peers to `solid-js` / `@solidjs/web` 2.0.4 (`.4` cannot coexist with
-> a 2.0.4 host); no production source change. KaTeX remains optional at
-> `0.18.4 || 0.18.5`. See the
-> [current candidate and host handoff](./mcp-ui-solid/docs/SOLID2-STABLE-QUALIFICATION-2026-11-27.md)
-> and the [2.0.0 handoff](./mcp-ui-solid/docs/SOLID2-STABLE-QUALIFICATION-2026-11-18.md).
-
-> This branch prepares the isolated **Solid 2 preview**, `8.0.0-solid2.5`,
-> not a published release. Stable **7.x remains Solid 1** (`latest`), including
-> future `7.1.x` releases; **8.x targets Solid 2** (`solid2`, opt-in).
-> The old 7.x preview archive cannot qualify the new 8.x package. Do not install
-> this branch into a Solid 1 application or trigger stable publishing workflows.
-> See [the preview qualification and integration guide](./mcp-ui-solid/docs/SOLID2-PREVIEW.md).
+MCPUI Solid `8.0.0` is the stable candidate for the npm `latest` channel.
+It requires `solid-js` and `@solidjs/web` at exactly `2.0.4`.
+Pin `@seed-ship/mcp-ui-solid@7.0.0` for a Solid 1 application.
+See the [host compatibility matrix](./mcp-ui-solid/README.md#stable-v8-for-solid-2).
 
 > **UI component library for Model Context Protocol (MCP) servers**
 
@@ -131,8 +122,7 @@ native chart/data switching, and chart/table/graph catalogue parity.
 See the [integration handoff](./mcp-ui-solid/docs/briefs/VISUALIZATION-FOUNDATION-2026-09-14.md).
 This work does not add automatic MCP selection or shared host filters.
 
-**Stable workspace — `mcp-ui-solid` 7.0.0 / `mcp-ui-spec` 6.0.0**, still on
-Solid 1, with Zod 4 validation. Earlier visual-renderer and streaming highlights
+**Solid 1 release — `mcp-ui-solid` 7.0.0 / `mcp-ui-spec` 6.0.0**, with Zod 4 validation. Earlier visual-renderer and streaming highlights
 from 6.18.0 onward — see
 [`mcp-ui-solid/CHANGELOG.md`](./mcp-ui-solid/CHANGELOG.md) for the full list
 including 6.19.0:
@@ -188,23 +178,15 @@ for token setup, tags, and recovery of an interrupted release.
 
 | MCPUI Solid line | Host framework | npm channel | Release path |
 | --- | --- | --- | --- |
-| `7.x` (including future `7.1.x`) | Solid 1 | `latest` | Reviewed bump + stable Git tag, then npm staging and human 2FA approval |
-| `8.0.0-solid2.N` (next candidate: `8.0.0-solid2.5`) | Solid 2 | `solid2`, explicit opt-in | Manual review of the exact CI artifact; upload requires separate approval |
-
-**Solid 2 preview:** a separate, manual
-[preview channel](./.github/SOLID2_PREVIEW_RELEASE.md) currently binds the
-published `.4` (Solid 2.0.0) release and preserves `latest`. The next `.5` Solid 2.0.4 candidate
-needs a separately reviewed promotion-policy update, staging and npm 2FA
-approval; this qualification PR publishes nothing. The source stays on PR #34,
-not stable main. Install a future approved preview only in a coherent Solid 2
-host. A future stable
-`8.0.0` / `latest` switch requires another reviewed release-policy change.
+| `8.0.0` | Solid 2.0.4 | `latest` after npm approval | Reviewed stable source, npm staging and 2FA approval |
+| `8.0.0-solid2.5` | Solid 2.0.4 | `solid2`, preview | [Separate preview workflow](./.github/SOLID2_PREVIEW_RELEASE.md) |
+| `7.0.0` | Solid 1 | Exact version | Previously published release |
 
 This monorepo contains three packages published under `@seed-ship/`:
 
 | Package | Stable workspace version | Description |
 |---------|---------|-------------|
-| [`@seed-ship/mcp-ui-solid`](./mcp-ui-solid) | 7.0.0 | Solid 1 components for rendering MCP-generated UI |
+| [`@seed-ship/mcp-ui-solid`](./mcp-ui-solid) | 8.0.0 | Solid 2 components for rendering MCP-generated UI |
 | [`@seed-ship/mcp-ui-spec`](./mcp-ui-spec) | 6.0.0 | JSON schemas and Zod validators |
 | [`@seed-ship/mcp-ui-cli`](./mcp-ui-cli) | 5.0.2 | CLI for validation and type generation |
 
@@ -225,7 +207,7 @@ This monorepo contains three packages published under `@seed-ship/`:
 - TypeScript-first, SSR-compatible (SolidStart, Astro)
 
 ```bash
-pnpm add @seed-ship/mcp-ui-solid
+pnpm add @seed-ship/mcp-ui-solid@8.0.0 solid-js@2.0.4 @solidjs/web@2.0.4
 ```
 
 ### @seed-ship/mcp-ui-spec

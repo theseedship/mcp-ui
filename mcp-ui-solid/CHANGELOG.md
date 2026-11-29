@@ -5,7 +5,16 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [8.0.0-solid2.5] - Unreleased Solid 2.0.4 qualification candidate
+## [8.0.0] - Stable Solid 2.0.4 release candidate
+
+- Promote the qualified Solid 2 renderer to the stable channel with exact
+  `solid-js` and `@solidjs/web` 2.0.4 peers.
+- Ship browser and server builds. Optional virtualization uses
+  `@tanstack/virtual-core` 3.13.18. KaTeX remains optional.
+- Solid 1 hosts can pin renderer version `7.0.0`. Spec and CLI versions are
+  unchanged.
+
+## [8.0.0-solid2.5] - Solid 2.0.4 preview
 
 ### Changed
 
