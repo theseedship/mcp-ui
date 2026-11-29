@@ -1,11 +1,9 @@
 # MCP UI Components
 
-> Stable-line workspace: Spec `6.0.0`, MCPUI Solid `7.0.0` and CLI
-> `5.0.2`. **MCPUI Solid 7 still uses Solid 1**, with the unchanged `^1.9.0`
-> peer range. MCPUI **7.x stays on Solid 1** (`latest`); the separate **8.x
-> preview targets Solid 2** (`solid2`, opt-in). This infrastructure change does
-> not publish either line. See the
-> [migration and qualification record](./mcp-ui-solid/docs/ZOD4-STABLE-MIGRATION-2026-10-26.md).
+MCPUI Solid `8.0.0` is the stable candidate for the npm `latest` channel.
+It requires `solid-js` and `@solidjs/web` at exactly `2.0.4`.
+Pin `@seed-ship/mcp-ui-solid@7.0.0` for a Solid 1 application.
+See the [host compatibility matrix](./mcp-ui-solid/README.md#stable-v8-for-solid-2).
 
 > **UI component library for Model Context Protocol (MCP) servers**
 
@@ -21,12 +19,12 @@ updates Solid/Seroval and build-tool dependency resolutions. Includes a real
 server-rendering/serialization compatibility smoke test. This is the historical
 release record, not a claim that the current dependency audit is clean.
 
-**Security follow-up (unreleased, 2026-10-26):** after the stable-line Zod 4
-migration, `fast-uri` 3.1.9 removes the four remaining workspace audit entries.
-The CLI declares its own corrected dependency and supplies it to both Ajv
-validators; monorepo overrides alone do not protect published consumers.
-Full and production workspace audits report zero advisories on this date,
-not a security guarantee for every host application. See the
+**Security follow-up (unreleased, 2026-10-24):** stable PR #38 updates Vite to
+6.4.5 and Vitest to 4.1.12; its Solid 1 audit removes seven advisory entries.
+That historical preview carried Vitest 4.1.12 and the CLI/Spec Vite fixes,
+with Vite 8.3.5 and Solid 2 RC.18. Its runtime Zod advisory and audit counts
+describe the old #38 snapshot, not the resumed source or a current clean audit.
+The resumed source now carries Zod 4.6.6 and fast-uri 3.1.9. See the
 [current security dependency notes](./mcp-ui-solid/docs/SECURITY-DEPENDENCIES.md).
 
 **6.25.0 (`mcp-ui-solid`):** inherited CSS theme tokens for prompts, resource
@@ -124,8 +122,7 @@ native chart/data switching, and chart/table/graph catalogue parity.
 See the [integration handoff](./mcp-ui-solid/docs/briefs/VISUALIZATION-FOUNDATION-2026-09-14.md).
 This work does not add automatic MCP selection or shared host filters.
 
-**Stable workspace — `mcp-ui-solid` 7.0.0 / `mcp-ui-spec` 6.0.0**, still on
-Solid 1, with Zod 4 validation. Earlier visual-renderer and streaming highlights
+**Solid 1 release — `mcp-ui-solid` 7.0.0 / `mcp-ui-spec` 6.0.0**, with Zod 4 validation. Earlier visual-renderer and streaming highlights
 from 6.18.0 onward — see
 [`mcp-ui-solid/CHANGELOG.md`](./mcp-ui-solid/CHANGELOG.md) for the full list
 including 6.19.0:
@@ -181,23 +178,15 @@ for token setup, tags, and recovery of an interrupted release.
 
 | MCPUI Solid line | Host framework | npm channel | Release path |
 | --- | --- | --- | --- |
-| `7.x` (including future `7.1.x`) | Solid 1 | `latest` | Reviewed bump + stable Git tag, then npm staging and human 2FA approval |
-| `8.0.0-solid2.N` (next candidate: `8.0.0-solid2.1`) | Solid 2 | `solid2`, explicit opt-in | Manual review of the exact CI artifact; upload requires separate approval |
-
-**Solid 2 preview:** a separate, manual
-[preview channel](./.github/SOLID2_PREVIEW_RELEASE.md) will check a new RC.20
-artifact for `.1` before any upload and preserves `latest`. The published `.0`
-remains on `solid2` until separate staging and npm 2FA approval for `.1`.
-Merging this infrastructure publishes nothing. The source stays on PR #34, not stable main.
-There is no need to publish `.1` while the host migration is unfinished. Install a
-future approved preview only in an isolated Solid 2 pilot. A future stable
-`8.0.0` / `latest` switch requires another reviewed release-policy change.
+| `8.0.0` | Solid 2.0.4 | `latest` after npm approval | Reviewed stable source, npm staging and 2FA approval |
+| `8.0.0-solid2.5` | Solid 2.0.4 | `solid2`, preview | [Separate preview workflow](./.github/SOLID2_PREVIEW_RELEASE.md) |
+| `7.0.0` | Solid 1 | Exact version | Previously published release |
 
 This monorepo contains three packages published under `@seed-ship/`:
 
 | Package | Stable workspace version | Description |
 |---------|---------|-------------|
-| [`@seed-ship/mcp-ui-solid`](./mcp-ui-solid) | 7.0.0 | Solid 1 components for rendering MCP-generated UI |
+| [`@seed-ship/mcp-ui-solid`](./mcp-ui-solid) | 8.0.0 | Solid 2 components for rendering MCP-generated UI |
 | [`@seed-ship/mcp-ui-spec`](./mcp-ui-spec) | 6.0.0 | JSON schemas and Zod validators |
 | [`@seed-ship/mcp-ui-cli`](./mcp-ui-cli) | 5.0.2 | CLI for validation and type generation |
 
@@ -218,7 +207,7 @@ This monorepo contains three packages published under `@seed-ship/`:
 - TypeScript-first, SSR-compatible (SolidStart, Astro)
 
 ```bash
-pnpm add @seed-ship/mcp-ui-solid
+pnpm add @seed-ship/mcp-ui-solid@8.0.0 solid-js@2.0.4 @solidjs/web@2.0.4
 ```
 
 ### @seed-ship/mcp-ui-spec

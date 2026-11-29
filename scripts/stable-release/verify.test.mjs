@@ -7,8 +7,8 @@ import { join } from 'node:path'
 import { validateReleaseContext, validateStableRelease } from './verify.mjs'
 
 const manifest = (name, version, extra = {}) => ({ name, version, ...extra })
-const solid = (version = '7.0.0', peer = '^1.9.0', sections = {}) => manifest('@seed-ship/mcp-ui-solid', version, {
-  ...sections, peerDependencies: { 'solid-js': peer, ...sections.peerDependencies },
+const solid = (version = '8.0.0', peer = '2.0.4', sections = {}) => manifest('@seed-ship/mcp-ui-solid', version, {
+  ...sections, peerDependencies: { 'solid-js': peer, '@solidjs/web': '2.0.4', ...sections.peerDependencies },
 })
 const spec = version => manifest('@seed-ship/mcp-ui-spec', version)
 const cli = version => manifest('@seed-ship/mcp-ui-cli', version)
@@ -21,27 +21,27 @@ const ROOT_WORKSPACE = { name: '@mcp-ui/root', devDependencies: { typescript: '^
   seroval: '~1.6.8', 'source-map-js': '^1.2.2', '@babel/core': '^7.29.6', ws: '^8.21.0', fflate: '^0.8.3',
 } } }
 
-test('accepts stable Solid 7 releases with independent stable Spec and CLI versions', () => {
-  for (const version of ['7.0.0', '7.1.0', '7.1.1']) {
+test('accepts stable Solid 8 releases with independent stable Spec and CLI versions', () => {
+  for (const version of ['8.0.0', '8.1.0', '8.1.1']) {
     assert.deepEqual(validateStableRelease(release({ solid: solid(version) })), {
       solid: version, spec: '6.0.0', cli: '5.0.2',
     })
   }
 })
 
-test('rejects Solid 8 stable and prerelease releases, and prerelease Solid 7', () => {
-  for (const version of ['8.0.0', '8.0.0-solid2.0', '7.2.0-solid2.0']) {
-    assert.throws(() => validateStableRelease(release({ solid: solid(version) })), /canonical stable semver|stable major 7/)
+test('rejects stable Solid 7 and prerelease releases', () => {
+  for (const version of ['7.0.0', '8.0.0-solid2.5', '7.2.0-solid2.0']) {
+    assert.throws(() => validateStableRelease(release({ solid: solid(version) })), /canonical stable semver|stable major 8/)
   }
 })
 
-test('requires a canonical Solid 1 peer range and rejects Solid 2 or mixed ranges', () => {
-  for (const peer of ['^2.0.0', '^1.9.0 || ^2.0.0', '>=1.9.0 <3', '~1.9.0', '1.9.0']) {
-    assert.throws(() => validateStableRelease(release({ solid: solid('7.0.0', peer) })), /solid-js peer/)
+test('requires the exact qualified Solid 2 runtime peers', () => {
+  for (const peer of ['^2.0.0', '^1.9.0 || ^2.0.0', '>=1.9.0 <3', '1.9.0', '2.0.5', '2.0.4-rc.1']) {
+    assert.throws(() => validateStableRelease(release({ solid: solid('8.0.0', peer) })), /solid-js peer/)
   }
 })
 
-test('rejects Solid 2 runtime and compiler packages from every dependency section', () => {
+test('rejects unqualified Solid runtime and compiler packages from every dependency section', () => {
   for (const [section, name] of [
     ['dependencies', 'solid-js/web'],
     ['dependencies', 'solid-js'],
@@ -50,14 +50,14 @@ test('rejects Solid 2 runtime and compiler packages from every dependency sectio
     ['optionalDependencies', '@solidjs/vite-plugin'],
     ['dependencies', '@solidjs/babel-preset'],
   ]) {
-    const candidate = solid('7.0.0', '^1.9.0', { [section]: { [name]: '^2.0.0' } })
-    assert.throws(() => validateStableRelease(release({ solid: candidate })), /Solid 2 runtime\/toolchain package/)
+    const candidate = solid('8.0.0', '2.0.4', { [section]: { [name]: '^2.0.0' } })
+    assert.throws(() => validateStableRelease(release({ solid: candidate })), /Solid runtime\/toolchain/)
   }
 })
 
 test('rejects npm aliases that smuggle a Solid 2 package under another dependency name', () => {
-  const candidate = solid('7.0.0', '^1.9.0', { dependencies: { runtime: 'npm:solid-js@^2.0.0' } })
-  assert.throws(() => validateStableRelease(release({ solid: candidate })), /Solid 2 runtime\/toolchain package/)
+  const candidate = solid('8.0.0', '2.0.4', { dependencies: { runtime: 'npm:solid-js@^2.0.0' } })
+  assert.throws(() => validateStableRelease(release({ solid: candidate })), /Solid runtime\/toolchain/)
 })
 
 test('rejects the real @solidjs/web package, direct or aliased, in every dependency section', () => {
@@ -66,16 +66,16 @@ test('rejects the real @solidjs/web package, direct or aliased, in every depende
       { '@solidjs/web': '2.0.0-rc.19' },
       { webRuntime: 'npm:@solidjs/web@2.0.0-rc.19' },
     ]) {
-      const candidate = solid('7.0.0', '^1.9.0', { [section]: entry })
+      const candidate = solid('8.0.0', '2.0.4', { [section]: entry })
       assert.throws(() => validateStableRelease(release({ solid: candidate })),
-        /Solid 2 runtime\/toolchain package/, `${section}: ${Object.keys(entry)[0]}`)
+        /Solid runtime\/toolchain|@solidjs\/web peer/, `${section}: ${Object.keys(entry)[0]}`)
     }
   }
 })
 
-test('accepts current unrelated root override floors with a stable Solid 7 workspace', () => {
+test('accepts current unrelated root override floors with a stable Solid 8 workspace', () => {
   assert.deepEqual(validateStableRelease(release({ workspace: ROOT_WORKSPACE })),
-    { solid: '7.0.0', spec: '6.0.0', cli: '5.0.2' })
+    { solid: '8.0.0', spec: '6.0.0', cli: '5.0.2' })
 })
 
 test('rejects root overrides targeting Solid, including versioned and parent selectors or aliases', () => {
@@ -94,7 +94,7 @@ test('rejects root overrides targeting Solid, including versioned and parent sel
   ]) {
     const workspace = { ...ROOT_WORKSPACE, pnpm: { overrides: { ...ROOT_WORKSPACE.pnpm.overrides, [selector]: replacement } } }
     assert.throws(() => validateStableRelease(release({ workspace })),
-      /Solid (?:2 runtime\/toolchain package|runtime\/toolchain override) is forbidden/, selector)
+      /Solid runtime\/toolchain (?:dependency|override) is forbidden/, selector)
   }
 })
 
@@ -105,13 +105,13 @@ test('rejects Solid 2 direct dependencies at the workspace root', () => {
     ['devDependencies', { '@solidjs/web': '2.0.0-rc.19' }],
   ]) {
     const workspace = { ...ROOT_WORKSPACE, [section]: entry }
-    assert.throws(() => validateStableRelease(release({ workspace })), /Solid 2 runtime\/toolchain package/)
+    assert.throws(() => validateStableRelease(release({ workspace })), /Solid runtime\/toolchain dependency/)
   }
 })
 
 test('tag pushes may release independently versioned Solid, Spec or CLI; manual dispatch stays on main', () => {
   const versions = validateStableRelease(release())
-  for (const version of ['7.0.0', '6.0.0', '5.0.2']) {
+  for (const version of ['8.0.0', '6.0.0', '5.0.2']) {
     assert.deepEqual(validateReleaseContext({ eventName: 'push', ref: `refs/tags/v${version}` }, versions),
       { eventName: 'push', ref: `refs/tags/v${version}`, version })
   }
@@ -145,13 +145,13 @@ test('hosted CLI enforces release context while ordinary local invocation remain
   }
   await writeFile(join(root, 'package.json'), JSON.stringify(ROOT_WORKSPACE))
   const run = overrides => spawnSync(process.execPath, [new URL('./verify.mjs', import.meta.url).pathname, root], {
-    env: { ...process.env, GITHUB_ACTIONS: 'true', GITHUB_EVENT_NAME: 'push', GITHUB_REF: 'refs/tags/v7.0.0', ...overrides },
+    env: { ...process.env, GITHUB_ACTIONS: 'true', GITHUB_EVENT_NAME: 'push', GITHUB_REF: 'refs/tags/v8.0.0', ...overrides },
     encoding: 'utf8', timeout: 5000,
   })
   const valid = run({})
   assert.equal(valid.error, undefined)
   assert.equal(valid.status, 0, valid.stderr)
-  assert.equal(JSON.parse(valid.stdout).solid, '7.0.0')
+  assert.equal(JSON.parse(valid.stdout).solid, '8.0.0')
   for (const overrides of [
     { GITHUB_REF: 'refs/tags/v8.0.0-solid2.0' },
     { GITHUB_EVENT_NAME: 'workflow_dispatch', GITHUB_REF: 'refs/heads/feat/solid2-preview' },

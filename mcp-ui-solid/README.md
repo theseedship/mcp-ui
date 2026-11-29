@@ -1,18 +1,50 @@
 # @seed-ship/mcp-ui-solid
 
-## Prepared v7.0.0 — Zod 4, still Solid 1
+## Stable v8 for Solid 2
 
-This stable-line candidate uses Zod `4.6.6` and requires Spec `^6.0.0`.
-The Solid peer remains `^1.9.0`; no Solid 2 renderer or visual redesign is
-included. This conservative major marks the Spec 6 dependency/public-type
-compatibility boundary, not a new Solid engine or a direct Solid-local Zod
-schema-class export. JSON acceptance, absent optional fields and application
-validation codes/paths are preserved; native Zod error messages can change.
+Stable `8.0.0` targets npm `latest` and requires **Solid 2.0.4**. The existing
+`solid2` dist-tag retains the preview. Solid 1 hosts can pin the historical
+`7.x` release. Peers are exact, so each Solid patch release needs a matching
+mcp-ui-solid release. Pick the row that matches your host:
 
-This is not the paused `7.0.0-solid2.0` experiment. Do not consume its branch or
-old archives for this release. See the [migration record](./docs/ZOD4-STABLE-MIGRATION-2026-10-26.md)
-for SemVer, exact gates, resource-limit caveats and the separate publication
-approval. A PR or staged upload is not a public npm release.
+<!-- solid-compat:start -->
+| `@seed-ship/mcp-ui-solid` | npm dist-tag | `solid-js` | `@solidjs/web` |
+| --- | --- | --- | --- |
+| `7.x` | — | `^1.9.0` | — |
+| `8.0.0-solid2.0` | — | `2.0.0-rc.19` | `2.0.0-rc.19` |
+| `8.0.0-solid2.1` | — | `2.0.0-rc.20` | `2.0.0-rc.20` |
+| `8.0.0-solid2.3` | — | `2.0.0-rc.21` | `2.0.0-rc.21` |
+| `8.0.0-solid2.4` | — | `2.0.0` | `2.0.0` |
+| `8.0.0-solid2.5` | `solid2` | `2.0.4` | `2.0.4` |
+| `8.0.0` | `latest` | `2.0.4` | `2.0.4` |
+<!-- solid-compat:end -->
+
+`8.0.0-solid2.2` was never published. `.4` cannot be paired with Solid 2.0.4
+(`@solidjs/web@2.0.4` peers `solid-js@^2.0.4` ). Use `8.0.0` for the stable package.
+
+```sh
+pnpm add @seed-ship/mcp-ui-solid@8.0.0 solid-js@2.0.4 @solidjs/web@2.0.4
+```
+
+Node >=22.12.0. This is not a dual-runtime package: do not alias runtimes or mix
+Solid 1 and Solid 2 in one reactive tree, and do not widen the exact peer range.
+DOM types/imports come from `@solidjs/web`; core and draft-store APIs come from
+`solid-js`. Large-table virtualization uses optional `@tanstack/virtual-core@3.13.18`
+(the Solid 1 adapter is not compatible). Public component names, MCP wire
+payloads, HTML trust policy, callbacks and CSS tokens are unchanged from 7.x.
+Imperative store/controller methods commit before returning; ordinary reactive
+writes follow Solid 2 staged scheduling.
+
+Handoffs and guides:
+[current qualification (2.0.4)](./docs/SOLID2-STABLE-QUALIFICATION-2026-11-27.md),
+[2.0.0 qualification](./docs/SOLID2-STABLE-QUALIFICATION-2026-11-18.md),
+[RC.21](./docs/SOLID2-RC21-QUALIFICATION-2026-11-10.md),
+[KaTeX](./docs/KATEX-COMPATIBILITY-2026-11-09.md),
+[Scratchpad](./docs/SOLID2-SCRATCHPAD-LAZY-PROPS-2026-11-03.md),
+[preview guide](./docs/SOLID2-PREVIEW.md),
+[pause/resumption](./docs/SOLID2-PREVIEW-HANDOFF-2026-10-23.md).
+The sections below describe the shared feature set; "What's New" entries are
+historical and refer to the `7.x` / Solid 1 line.
 
 SolidJS components + chat toolkit for MCP-generated UI. Part of the [MCP UI ecosystem](https://github.com/theseedship/mcp-ui).
 
@@ -87,7 +119,7 @@ currency guards and sanitized MathML output. No change without a provider;
 Install the optional peer only if the host wants the supplied KaTeX adapter:
 
 ```bash
-pnpm add --save-exact katex@0.18.4
+pnpm add --save-exact katex@0.18.5
 ```
 
 ```tsx
@@ -99,9 +131,12 @@ import { renderKatexMath } from '@seed-ship/mcp-ui-solid/plugins/katex'
 </MCPUIMathProvider>
 ```
 
-The adapter's optional peer is pinned to 0.18.4 to retain Node 20 installation
-compatibility. KaTeX 0.18.5–0.18.7 pull in Commander 15 (Node >=22.12);
-do not replace the pin with a caret range on Node 20.
+The candidate's optional peer explicitly accepts `0.18.4 || 0.18.5`, not a
+caret or an untested future range. Its development baseline remains 0.18.4.
+KaTeX 0.18.5 pulls in Commander 15 (Node >=22.12); use the host's supported
+Node version before upgrading. The KaTeX adapter does not choose the Solid
+runtime; this `.5` preview requires the coherent Solid 2.0.4 cohort.
+See the [version-specific qualification and Deposium handoff](./docs/KATEX-COMPATIBILITY-2026-11-09.md).
 
 The provider applies to `text` with `markdown: true` and string-valued table
 cells, including virtualized rows. It recognizes `$...$` inline and `$$...$$`
@@ -256,7 +291,7 @@ text and every concrete occurrence.
   cannot run) the sink emits `escapeHtml()`'d text — for `text` components
   specifically, the **escaped markdown source**, not escaped `marked`
   output — so block structure (tables, lists, headings) is not present on
-  first paint; `<SafeHtml>`'s `onMount` upgrades it to sanitized rich HTML on
+  first paint; `<SafeHtml>`'s `onSettled` upgrades it to sanitized rich HTML on
   the client, and the region reflows at that point. See **SSR Compatibility**
   below for the full contract. The `code` component's own `<code innerHTML>`
   sink is a separate, documented exception: it binds highlight.js output or
@@ -527,12 +562,12 @@ Everything rolled up from the 4.x series is documented in the previous section b
 ## Installation
 
 ```bash
-pnpm add @seed-ship/mcp-ui-solid
+pnpm add @seed-ship/mcp-ui-solid@8.0.0 solid-js@2.0.4 @solidjs/web@2.0.4
 # or
-npm install @seed-ship/mcp-ui-solid
+npm install @seed-ship/mcp-ui-solid@8.0.0 solid-js@2.0.4 @solidjs/web@2.0.4
 ```
 
-**Peer dependencies:** `solid-js` ^1.9.0
+**Peer dependencies:** `solid-js` and `@solidjs/web`, pinned exactly per release for the 8.x Solid 2 line (see the compatibility matrix at the top of this file); Solid 1 hosts must pin the renderer to `7.0.0`, which peers `solid-js` ^1.9.0.
 
 **Optional peer deps** (install as needed):
 - `chart.js` — native chart rendering
@@ -540,7 +575,7 @@ npm install @seed-ship/mcp-ui-solid
 - `highlight.js` — code syntax highlighting
 - `protomaps-leaflet` — PMTiles vector tiles
 - `@duckdb/duckdb-wasm` — DuckDB plugin
-- `@tanstack/solid-virtual` — table virtualization
+- `@tanstack/virtual-core@3.13.18` — table virtualization
 
 ### Tailwind CSS v4 consumers
 
@@ -551,7 +586,7 @@ host must scan the package's source for classes to generate, by adding an
 
 ```css
 /* recommended when the host resolves with the `solid` export condition
-   (vite-plugin-solid) — the package is then consumed from src/ */
+   (@solidjs/vite-plugin) — the package is then consumed from src/ */
 @source "../../node_modules/@seed-ship/mcp-ui-solid/src/**/*.{ts,tsx}";
 
 /* for hosts WITHOUT the `solid` condition (plain bundlers/SSR frameworks
@@ -1314,20 +1349,11 @@ same thing: *"Must match CSP frame-src directive."*
 
 ## SSR Compatibility
 
-The published `dist/` is a DOM (client) Solid build — importing it directly
-on a server throws "Client-only API called on the server side." SSR is
-supported when the host instead compiles the package **from `src/`** via the
-`solid` export condition (`vite-plugin-solid`) and lists it in
-`ssr.noExternal`, e.g. in SolidStart's `app.config.ts`:
-
-```typescript
-export default defineConfig({
-  vite: {
-    resolve: { conditions: ['solid', 'development', 'browser'] },
-    ssr: { noExternal: ['@seed-ship/mcp-ui-solid'] },
-  },
-})
-```
+The package ships a browser build under `dist/` and a server build under
+`dist/server/`. Node and worker imports use the server entries. A Solid 2 host
+using `@solidjs/vite-plugin` can also compile the source entries through the
+`solid` condition. See the [Solid 2.0.4 qualification guide](./docs/SOLID2-STABLE-QUALIFICATION-2026-11-27.md)
+for the tested SSR and hydration setup.
 
 ### Sanitization contract (v6.19.0)
 
@@ -1352,9 +1378,9 @@ to load or throws.
   region **reflows once the client hydrates**.
 - **Client:** the real DOMPurify runs with a profile scoped to the call site
   (`prose` for text content, `cellLink` / `cellMarkdown` / `cellHtml` for
-  table cells, `resource` for `ui://` content). `<SafeHtml>`'s `onMount`
+  table cells, `resource` for `ui://` content). `<SafeHtml>`'s `onSettled`
   then re-applies the sanitized rich HTML if the hydrated DOM still shows
-  the server's escaped text — this is what covers `solid-js/web`'s
+  the server's escaped text — this is what covers `@solidjs/web`'s
   `setProperty(node, 'innerHTML', v)` early-return during hydration, so a
   hydrated page doesn't stay stuck showing escaped text.
 

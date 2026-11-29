@@ -4,28 +4,15 @@ The `Stage npm release` workflow builds, tests, typechecks, and uploads packages
 to npm staging. **A green workflow does not mean a version is public.** A
 maintainer must approve each uploaded package on npmjs.com with 2FA.
 
-This page describes the **stable** channel. For Solid 2 use the separate
-[preview review/staging procedure](./SOLID2_PREVIEW_RELEASE.md). Do not push a
-`v8.0.0-solid2.0` tag or dispatch this stable workflow on the preview source:
-its `latest` tag and three-package loop are not suitable for a prerelease.
+This page describes the **stable** channel. The stable renderer is
+`@seed-ship/mcp-ui-solid@8.0.0`, which requires Solid 2.0.4. Staging targets
+`latest` and approval promotes it. Use the separately reviewed
+[preview workflow](./SOLID2_PREVIEW_RELEASE.md) for prereleases under `solid2`.
+Solid 1 hosts can pin the previously published `7.0.0`.
 
-## Two independent framework lines
-
-- MCPUI Solid **7.x = Solid 1**, on `latest`. Future `7.0.x` and `7.1.x`
-  releases use the normal stable procedure below. A version bump/merge alone
-  does not trigger this workflow: push the reviewed stable Git tag as well.
-- MCPUI Solid **8.x = Solid 2**. The first source candidate is
-  `8.0.0-solid2.0`, followed by `8.0.0-solid2.N` candidates after separate
-  policy review. Only the manual preview workflow may stage one, with the
-  fixed `solid2` dist-tag. Do not publish anything until the pilot is ready.
-- Spec `6.0.0` and CLI `5.0.2` have independent version numbers: a renderer
-  preview does not require rebumping or restaging them.
-
-The stable npm and GitHub-release workflows check the actual workspace before
-installation: only a canonical stable Solid 7 version with a Solid 1 peer and
-no Solid 2 runtime/toolchain is accepted. They refuse preview/8.x workspaces;
-the normal `7.1.x` path stays available. Moving a stable `8.0.0` onto `latest`
-later needs a separately reviewed policy change, not an accidental preview tag.
+Spec `6.0.0` and CLI `5.0.2` use independent versions. The stable npm and
+GitHub-release workflows accept only a canonical stable renderer v8 with
+the exact qualified Solid peers and reject preview candidates.
 Tag-triggered releases also require a canonical stable tag matching one of the
 three workspace versions (Solid, Spec or CLI), so independent package releases
 remain possible. Manual stable dispatches are restricted to main.

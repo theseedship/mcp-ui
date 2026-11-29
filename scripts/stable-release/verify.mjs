@@ -8,7 +8,17 @@ import { fileURLToPath } from 'node:url'
 const SOLID_PACKAGE = '@seed-ship/mcp-ui-solid'
 const SPEC_PACKAGE = '@seed-ship/mcp-ui-spec'
 const CLI_PACKAGE = '@seed-ship/mcp-ui-cli'
-const STABLE_MAJOR = 7
+const STABLE_MAJOR = 8
+const SOLID_RUNTIME = { 'solid-js': '2.0.4', '@solidjs/web': '2.0.4' }
+const SOLID_DEV = {
+  ...SOLID_RUNTIME,
+  '@solidjs/signals': '2.0.4',
+  '@solidjs/compiler': '2.0.3',
+  '@solidjs/babel-plugin': '2.0.3',
+  '@solidjs/vite-plugin': '3.0.1',
+  '@solidjs/testing-library': '1.0.0-rc.2',
+}
+const SOLID_DEPENDENCIES = { peerDependencies: SOLID_RUNTIME, devDependencies: SOLID_DEV }
 
 const canonicalStableVersion = value => {
   if (typeof value !== 'string' || !/^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)$/.test(value)) return null
@@ -27,32 +37,23 @@ function assertStableVersion(manifest, expectedName, label, expectedMajor) {
 
 const solid2PackageName = name => {
   if (typeof name !== 'string') return false
-  return /^solid-js\/(?:web|signals|store|universal|h)$/.test(name) ||
+  return name === 'solid-js' || name === '@solidjs/testing-library' || /^solid-js\/(?:web|signals|store|universal|h)$/.test(name) ||
     name === '@solidjs/web' || name === '@solidjs/signals' || name === '@solidjs/compiler' ||
     /^@solidjs\/(?:babel(?:-.+)?|vite-plugin(?:-.+)?)$/.test(name)
 }
 
-const solidOneRange = range => typeof range === 'string' &&
-  /^(?:\^)?1\.(?:0|[1-9]\d*)\.(?:0|[1-9]\d*)$/.test(range)
-
-function assertNoSolid2Dependencies(manifest) {
+function assertQualifiedSolidDependencies(manifest, qualified = {}) {
   for (const section of ['dependencies', 'devDependencies', 'peerDependencies', 'optionalDependencies']) {
     const dependencies = manifest[section]
     if (dependencies === undefined) continue
     assert(dependencies && typeof dependencies === 'object' && !Array.isArray(dependencies), `${section} must be an object`)
     for (const [name, range] of Object.entries(dependencies)) {
       const alias = typeof range === 'string' ? /^npm:(@[^/]+\/[^@]+|[^@]+)@(.+)$/.exec(range) : null
-      const aliasTarget = alias?.[1] ?? ''
-      const validSolidPeer = section === 'peerDependencies' && name === 'solid-js' &&
-        /^\^1\.(?:0|[1-9]\d*)\.(?:0|[1-9]\d*)$/.test(range)
-      const solidCore = name === 'solid-js' || aliasTarget === 'solid-js'
-      if (solidCore) {
-        const coreRange = name === 'solid-js' ? range : alias?.[2]
-        assert(validSolidPeer || solidOneRange(coreRange),
-          `Solid 2 runtime/toolchain package is forbidden in ${section}: ${name}`)
+      if (solid2PackageName(name) || solid2PackageName(alias?.[1])) {
+        const expected = qualified[section]?.[name]
+        assert(expected !== undefined && !alias && range === expected,
+          `Solid runtime/toolchain dependency is forbidden in ${section}: ${name}`)
       }
-      assert(!solid2PackageName(name) && !solid2PackageName(aliasTarget),
-        `Solid 2 runtime/toolchain package is forbidden in ${section}: ${name}`)
     }
   }
 }
@@ -69,32 +70,31 @@ function assertNoSolidOverrides(workspace) {
     assert.equal(typeof replacement, 'string', `Root override must be a string: ${selector}`)
     for (const part of selector.split('>')) {
       const name = /^(@[^/\s>]+\/[^@\s>]+|[^@\s>]+)(?:@.*)?$/.exec(part.trim())?.[1]
-      assert(name !== 'solid-js' && !solid2PackageName(name),
+      assert(!solid2PackageName(name),
         `Solid runtime/toolchain override is forbidden: ${selector}`)
     }
   }
   // The dependency scanner also catches npm:solid-js@2 and npm:@solidjs/web aliases under unrelated keys.
-  assertNoSolid2Dependencies({ dependencies: overrides })
+  assertQualifiedSolidDependencies({ dependencies: overrides })
 }
 
-function assertSolidOnePeer(manifest) {
-  const peer = manifest.peerDependencies?.['solid-js']
-  assert.equal(typeof peer, 'string', 'Solid producer must declare solid-js as a peer dependency')
-  const match = /^\^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)$/.exec(peer)
-  assert(match && Number(match[1]) === 1 && match.slice(1).every(part => Number.isSafeInteger(Number(part))),
-    'solid-js peer must be one canonical caret range within major 1, such as ^1.9.0')
+function assertSolidRuntimePeers(manifest) {
+  for (const [name, version] of Object.entries(SOLID_RUNTIME)) {
+    assert.equal(manifest.peerDependencies?.[name], version, `${name} peer must match the qualified Solid 2 runtime`)
+    assert.notEqual(manifest.peerDependenciesMeta?.[name]?.optional, true, `${name} peer must be required`)
+  }
 }
 
 /** Validate the three package manifests without requiring them to share release numbers. */
 export function validateStableRelease({ solid, spec, cli, workspace }) {
   assertStableVersion(solid, SOLID_PACKAGE, 'Solid', STABLE_MAJOR)
-  assertSolidOnePeer(solid)
-  assertNoSolid2Dependencies(solid)
+  assertSolidRuntimePeers(solid)
+  assertQualifiedSolidDependencies(solid, SOLID_DEPENDENCIES)
   assertStableVersion(spec, SPEC_PACKAGE, 'Spec')
   assertStableVersion(cli, CLI_PACKAGE, 'CLI')
   if (workspace !== undefined) {
     assert(workspace && typeof workspace === 'object' && !Array.isArray(workspace), 'Root workspace manifest must be an object')
-    assertNoSolid2Dependencies(workspace)
+    assertQualifiedSolidDependencies(workspace)
     assertNoSolidOverrides(workspace)
   }
   return { solid: solid.version, spec: spec.version, cli: cli.version }
