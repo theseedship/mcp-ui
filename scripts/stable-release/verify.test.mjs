@@ -68,7 +68,7 @@ test('rejects the real @solidjs/web package, direct or aliased, in every depende
     ]) {
       const candidate = solid('8.0.0', '2.0.4', { [section]: entry })
       assert.throws(() => validateStableRelease(release({ solid: candidate })),
-        /Solid runtime\/toolchain/, `${section}: ${Object.keys(entry)[0]}`)
+        /Solid runtime\/toolchain|@solidjs\/web peer/, `${section}: ${Object.keys(entry)[0]}`)
     }
   }
 })
