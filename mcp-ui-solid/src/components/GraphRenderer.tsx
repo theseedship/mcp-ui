@@ -253,6 +253,9 @@ function downloadBlob(content: string | Blob, filename: string, mimeType?: strin
   URL.revokeObjectURL(url);
 }
 
+const GRAPH_TOOLBAR_BUTTON_CLASS =
+  'px-2 py-1 text-xs bg-[color:var(--mcp-ui-surface,var(--color-white,#fff))] dark:bg-[color:var(--mcp-ui-surface,var(--color-gray-800,#1f2937))] border border-[color:var(--mcp-ui-border,var(--color-gray-200,#e5e7eb))] dark:border-[color:var(--mcp-ui-border,var(--color-gray-600,#4b5563))] rounded shadow-[var(--mcp-ui-shadow,var(--shadow-sm))] hover:bg-[color:var(--mcp-ui-surface-hover,var(--color-gray-50,#f9fafb))] dark:hover:bg-[color:var(--mcp-ui-surface-hover,var(--color-gray-700,#374151))] text-[color:var(--mcp-ui-fg,var(--color-gray-700,#374151))] dark:text-[color:var(--mcp-ui-fg,var(--color-gray-300,#d1d5db))]';
+
 export interface GraphRendererProps {
   component: UIComponent;
   /**
@@ -260,6 +263,8 @@ export interface GraphRendererProps {
    * @see ExpandableWrapperProps.toolbarVariant
    */
   toolbarVariant?: 'hover' | 'always-visible';
+  /** Localized visible label. Omit to keep the graph recenter action hidden. */
+  recenterLabel?: string;
 }
 
 export const GraphRenderer: Component<GraphRendererProps> = (props) => {
@@ -270,6 +275,8 @@ export const GraphRenderer: Component<GraphRendererProps> = (props) => {
   const [available, setAvailable] = createSignal<boolean | null>(null);
   const [error, setError] = createSignal<string | undefined>();
   const [exportMenuOpen, setExportMenuOpen] = createSignal(false);
+  const [canRecenter, setCanRecenter] = createSignal(false);
+  const [wrapperExpanded, setWrapperExpanded] = createSignal(false);
   let containerRef: HTMLDivElement | undefined;
   // v6.4.0 — trigger ref consumed by <PortalDropdownMenu> for positioning
   let exportTriggerRef: HTMLButtonElement | undefined;
@@ -298,6 +305,7 @@ export const GraphRenderer: Component<GraphRendererProps> = (props) => {
       graphInstance = new (Graph as any)(config);
       await graphInstance.render();
       if (disposed) return;
+      setCanRecenter(typeof graphInstance.fitView === 'function');
       const syncTheme = () => {
         if (!graphInstance || disposed) return;
         const next = readThemeTokens(containerRef, GRAPH_THEME_TOKENS);
@@ -339,6 +347,24 @@ export const GraphRenderer: Component<GraphRendererProps> = (props) => {
     graphInstance = undefined;
     };
   });
+
+  const handleRecenter = async () => {
+    if (!graphInstance || !canRecenter() || error()) return;
+    try {
+      // The wrapper moves the same canvas. Match its current slot before fitting.
+      graphInstance.resize();
+      await graphInstance.fitView(undefined, false);
+    } catch (err) {
+      if (disposed) return;
+      telemetry?.dispatch({
+        type: 'render:error',
+        errorMessage: err instanceof Error ? err.message : strings.graphRenderError,
+        id: props.component.id ?? '',
+        componentType: 'graph',
+        ts: Date.now(),
+      });
+    }
+  };
 
   // ─── Export handlers ────────────────────────────────────────────────
   const handleExportJSON = () => {
@@ -405,19 +431,33 @@ export const GraphRenderer: Component<GraphRendererProps> = (props) => {
         copyData={toJSON(params())}
         copyLabel={strings.graphCopy}
         toolbarVariant={props.toolbarVariant}
+        onExpandedChange={props.recenterLabel ? setWrapperExpanded : undefined}
       >
         <div
           class={`relative w-full ${params().className ?? ''} ${
             isExpanded() ? 'flex-1 min-h-0 flex flex-col' : ''
           }`}
         >
-          {/* Export menu — top-right, mirrors TableRenderer's pattern */}
-          <div class="absolute right-2 top-2 z-10">
+          {/* Leave room for the wrapper's separate inline expand button. */}
+          <div
+            class={
+              props.recenterLabel
+                ? `absolute top-2 z-10 flex items-center gap-1 ${wrapperExpanded() ? 'right-2' : 'right-12'}`
+                : 'absolute right-2 top-2 z-10'
+            }
+          >
+            <Show when={canRecenter() && !error() && props.recenterLabel}>
+              {(label) => (
+                <button type="button" class={GRAPH_TOOLBAR_BUTTON_CLASS} onClick={handleRecenter}>
+                  {label()}
+                </button>
+              )}
+            </Show>
             <button
               ref={exportTriggerRef}
               type="button"
               onClick={() => setExportMenuOpen((v) => !v)}
-              class="px-2 py-1 text-xs bg-[color:var(--mcp-ui-surface,var(--color-white,#fff))] dark:bg-[color:var(--mcp-ui-surface,var(--color-gray-800,#1f2937))] border border-[color:var(--mcp-ui-border,var(--color-gray-200,#e5e7eb))] dark:border-[color:var(--mcp-ui-border,var(--color-gray-600,#4b5563))] rounded shadow-[var(--mcp-ui-shadow,var(--shadow-sm))] hover:bg-[color:var(--mcp-ui-surface-hover,var(--color-gray-50,#f9fafb))] dark:hover:bg-[color:var(--mcp-ui-surface-hover,var(--color-gray-700,#374151))] text-[color:var(--mcp-ui-fg,var(--color-gray-700,#374151))] dark:text-[color:var(--mcp-ui-fg,var(--color-gray-300,#d1d5db))]"
+              class={GRAPH_TOOLBAR_BUTTON_CLASS}
               title={strings.graphExport}
               aria-label={strings.graphExport}
               aria-haspopup="menu"
