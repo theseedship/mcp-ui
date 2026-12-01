@@ -74,6 +74,27 @@ describe('graphToMermaid (v6.0.0)', () => {
     expect(graphToMermaid({ ...sampleGraph, layout: 'mindmap' }).startsWith('flowchart TD')).toBe(true)
   })
 
+  it('preserves the top-down layout and transitions when the consumer selects AntV Dagre', () => {
+    const out = graphToMermaid({
+      nodes: [{ id: 'inspection' }, { id: 'stock' }],
+      edges: [
+        { source: 'inspection', target: 'stock', label: 'Matériel en bon état' },
+        { source: 'stock', target: 'inspection', label: 'Contrôle complémentaire' },
+      ],
+      layout: {
+        type: 'dagre',
+        options: { type: 'antv-dagre', rankdir: 'TB', controlPoints: true, edgeLabelSpace: true },
+      },
+    })
+    expect(out.split('\n')).toEqual([
+      'flowchart TD',
+      '  inspection["inspection"]',
+      '  stock["stock"]',
+      '  inspection -->|Matériel en bon état| stock',
+      '  stock -->|Contrôle complémentaire| inspection',
+    ])
+  })
+
   it('emits one node line per node with bracketed labels', () => {
     const out = graphToMermaid(sampleGraph)
     expect(out).toContain('a["Alpha"]')

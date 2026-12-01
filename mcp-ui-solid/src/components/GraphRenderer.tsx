@@ -197,11 +197,11 @@ function resolveBehaviors(params: GraphComponentParams): string[] {
 
 /**
  * Pick a sensible Mermaid `flowchart` direction from the resolved layout.
- * `dagre` / `tree` / `mindmap` are top-down hierarchies → TD ; everything
+ * `dagre` / `antv-dagre` / `tree` / `mindmap` are top-down hierarchies → TD ; everything
  * else (force, concentric, circular, grid) → LR (default mermaid).
  */
 function mermaidDirection(layoutType: string): 'TD' | 'LR' {
-  return layoutType === 'dagre' || layoutType === 'tree' || layoutType === 'mindmap' ? 'TD' : 'LR';
+  return ['dagre', 'antv-dagre', 'tree', 'mindmap'].includes(layoutType) ? 'TD' : 'LR';
 }
 
 /**
