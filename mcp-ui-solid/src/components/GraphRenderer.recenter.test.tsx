@@ -56,6 +56,14 @@ it.each(['Recentrer', 'Recenter'])('fits the same graph inline and fullscreen wi
   expect(graph.resize).toHaveBeenCalledTimes(2);
   expect(graph.fitView).toHaveBeenCalledTimes(2);
   expect(graph.fitView).toHaveBeenLastCalledWith(undefined, false);
+
+  fireEvent.click(within(dialog).getByRole('button', { name: 'Close expanded view' }));
+  await waitFor(() => {
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(screen.getByRole('button', { name: label })).toBe(button);
+    expect(graph.resize).toHaveBeenCalledTimes(3);
+    expect(graph.fitView).toHaveBeenCalledTimes(3);
+  });
   expect(graph.construct).toHaveBeenCalledOnce();
   expect(graph.render).toHaveBeenCalledOnce();
 });

@@ -285,6 +285,7 @@ export const GraphRenderer: Component<GraphRendererProps> = (props) => {
   let graphInstance: any | undefined;
   let stopTheme: (() => void) | undefined;
   let disposed = false;
+  let recenteredInFullscreen = false;
 
   onSettled(() => {
     void (async () => {
@@ -348,7 +349,7 @@ export const GraphRenderer: Component<GraphRendererProps> = (props) => {
     };
   });
 
-  const handleRecenter = async () => {
+  const fitGraphView = async () => {
     if (!graphInstance || !canRecenter() || error()) return;
     try {
       // The wrapper moves the same canvas. Match its current slot before fitting.
@@ -364,6 +365,23 @@ export const GraphRenderer: Component<GraphRendererProps> = (props) => {
         ts: Date.now(),
       });
     }
+  };
+
+  const handleRecenter = () => {
+    if (wrapperExpanded()) recenteredInFullscreen = true;
+    void fitGraphView();
+  };
+
+  const handleExpandedChange = (expanded: boolean) => {
+    setWrapperExpanded(expanded);
+    if (expanded || !recenteredInFullscreen) return;
+    // ExpandableWrapper reattaches the canvas in its own effect. Measure the
+    // inline slot on the next frame, after that move has been committed.
+    requestAnimationFrame(() => {
+      if (disposed || wrapperExpanded() || !recenteredInFullscreen) return;
+      recenteredInFullscreen = false;
+      void fitGraphView();
+    });
   };
 
   // ─── Export handlers ────────────────────────────────────────────────
@@ -431,7 +449,7 @@ export const GraphRenderer: Component<GraphRendererProps> = (props) => {
         copyData={toJSON(params())}
         copyLabel={strings.graphCopy}
         toolbarVariant={props.toolbarVariant}
-        onExpandedChange={props.recenterLabel ? setWrapperExpanded : undefined}
+        onExpandedChange={props.recenterLabel ? handleExpandedChange : undefined}
       >
         <div
           class={`relative w-full ${params().className ?? ''} ${
