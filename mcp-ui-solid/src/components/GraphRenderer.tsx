@@ -18,7 +18,7 @@
  * data). All three are computed lazily on click.
  */
 
-import { Component, createSignal, onSettled, flush, Show, For } from 'solid-js';
+import { Component, createEffect, createSignal, onSettled, flush, Show, For } from 'solid-js';
 import type { JSX } from '@solidjs/web';
 import type { UIComponent } from '../types';
 import type { GraphComponentParams, GraphLayout } from '@seed-ship/mcp-ui-spec';
@@ -259,6 +259,7 @@ function downloadBlob(content: string | Blob, filename: string, mimeType?: strin
 }
 
 const GRAPH_PNG_EXPORT_TIMEOUT_MS = 10_000;
+const CONTROLLED_SELECTION_STATE = 'mcp-ui-controlled-selection';
 
 const GRAPH_TOOLBAR_BUTTON_CLASS =
   'px-2 py-1 text-xs bg-[color:var(--mcp-ui-surface,var(--color-white,#fff))] dark:bg-[color:var(--mcp-ui-surface,var(--color-gray-800,#1f2937))] border border-[color:var(--mcp-ui-border,var(--color-gray-200,#e5e7eb))] dark:border-[color:var(--mcp-ui-border,var(--color-gray-600,#4b5563))] rounded shadow-[var(--mcp-ui-shadow,var(--shadow-sm))] hover:bg-[color:var(--mcp-ui-surface-hover,var(--color-gray-50,#f9fafb))] dark:hover:bg-[color:var(--mcp-ui-surface-hover,var(--color-gray-700,#374151))] text-[color:var(--mcp-ui-fg,var(--color-gray-700,#374151))] dark:text-[color:var(--mcp-ui-fg,var(--color-gray-300,#d1d5db))]';
@@ -276,6 +277,10 @@ export interface GraphRendererProps {
   readingView?: { minZoom: number; focusNodeId: string };
   /** Content below the canvas that moves with the graph into fullscreen. */
   legend?: JSX.Element;
+  /** Highlight a node by ID without moving the viewport. An absent ID clears the highlight. */
+  selectedNodeId?: string;
+  /** Report clicks on graph nodes. The host can update selectedNodeId in response. */
+  onNodeClick?: (nodeId: string) => void;
 }
 
 export const GraphRenderer: Component<GraphRendererProps> = (props) => {
@@ -289,6 +294,11 @@ export const GraphRenderer: Component<GraphRendererProps> = (props) => {
   const [exportError, setExportError] = createSignal<string | undefined>();
   const [exportingPng, setExportingPng] = createSignal(false);
   const [canRecenter, setCanRecenter] = createSignal(false);
+  const [readyGraph, setReadyGraph] = createSignal<{
+    instance: import('@antv/g6').Graph;
+    componentId: UIComponent['id'];
+    nodeIds: ReadonlySet<string>;
+  }>();
   const [wrapperExpanded, setWrapperExpanded] = createSignal(false);
   let containerRef: HTMLDivElement | undefined;
   // v6.4.0 — trigger ref consumed by <PortalDropdownMenu> for positioning
@@ -300,6 +310,67 @@ export const GraphRenderer: Component<GraphRendererProps> = (props) => {
   let disposed = false;
   let recenteredInFullscreen = false;
   let cancelPngExportWait: (() => void) | undefined;
+
+  let highlightedNodeId: string | undefined;
+  let selectionStyled = false;
+
+  createEffect(
+    () => ({ ready: readyGraph(), id: props.component.id, requested: props.selectedNodeId }),
+    ({ ready, id, requested }) => {
+      if (!ready || disposed) return;
+      const { instance, componentId, nodeIds } = ready;
+      const next = id === componentId && requested !== undefined && nodeIds.has(requested)
+        ? requested
+        : undefined;
+      if (next === highlightedNodeId) return;
+
+      if (!selectionStyled) {
+        const node = instance.getOptions().node;
+        instance.setNode({
+          ...node,
+          state: {
+            ...node?.state,
+            [CONTROLLED_SELECTION_STATE]: {
+              lineWidth: 4,
+              halo: true,
+              haloLineWidth: 10,
+              haloStrokeOpacity: 0.35,
+            },
+          },
+        });
+        selectionStyled = true;
+      }
+
+      const previous = highlightedNodeId;
+      highlightedNodeId = next;
+      // The G6 state update draws changed elements without laying out or fitting the graph.
+      const updates = new Map<string, string[]>();
+      if (previous !== undefined) {
+        updates.set(previous, instance.getElementState(previous).filter(
+          (state) => state !== CONTROLLED_SELECTION_STATE
+        ));
+      }
+      if (next !== undefined) {
+        updates.set(next, [...new Set([...instance.getElementState(next), CONTROLLED_SELECTION_STATE])]);
+      }
+      void instance.setElementState(Object.fromEntries(updates), false).catch(() => {});
+    }
+  );
+
+  createEffect(
+    () => ({ ready: readyGraph(), listening: typeof props.onNodeClick === 'function' }),
+    ({ ready, listening }) => {
+      if (!ready || !listening || disposed) return;
+      const { instance, componentId, nodeIds } = ready;
+      const onClick = ({ target }: import('@antv/g6').IElementEvent) => {
+        if (!disposed && props.component.id === componentId && nodeIds.has(target.id)) {
+          props.onNodeClick?.(target.id);
+        }
+      };
+      instance.on('node:click', onClick);
+      return () => { instance.off('node:click', onClick); };
+    }
+  );
 
   const applyReadingView = async (graph: import('@antv/g6').Graph) => {
     const view = props.readingView;
@@ -331,6 +402,7 @@ export const GraphRenderer: Component<GraphRendererProps> = (props) => {
       const { Graph } = await g6ModulePromise!;
       if (disposed || !containerRef) return;
       const p = params();
+      const componentId = props.component.id;
       let tokens = readThemeTokens(containerRef, GRAPH_THEME_TOKENS);
       const config = buildGraphConfig(p, containerRef, tokens);
 
@@ -344,7 +416,11 @@ export const GraphRenderer: Component<GraphRendererProps> = (props) => {
         const next = readThemeTokens(containerRef, GRAPH_THEME_TOKENS);
         if (GRAPH_THEME_TOKENS.every((name) => next[name] === tokens[name])) return;
         tokens = next;
-        graphInstance.setOptions(graphThemeOptions(p, tokens));
+        const options = graphThemeOptions(p, tokens);
+        if (selectionStyled) {
+          options.node = { ...graphInstance.getOptions().node, ...options.node };
+        }
+        graphInstance.setOptions(options);
         // draw() updates styles without rerunning force layout or auto-fit.
         void Promise.resolve(graphInstance.draw()).catch(() => {});
       };
@@ -352,6 +428,7 @@ export const GraphRenderer: Component<GraphRendererProps> = (props) => {
       // Rendering/layout is async: a host may have switched themes while it
       // was in flight, before the observer could be attached.
       syncTheme();
+      setReadyGraph({ instance: graphInstance, componentId, nodeIds: new Set(p.nodes.map(({ id }) => id)) });
     } catch (err) {
       if (disposed) return;
       const message = err instanceof Error ? err.message : strings.graphRenderError;
@@ -575,17 +652,16 @@ export const GraphRenderer: Component<GraphRendererProps> = (props) => {
             </PortalDropdownMenu>
           </div>
 
-          {/* Native G6 canvas — hidden once a render error degrades us. */}
+          {/* G6 sets inline styles on this canvas host. Solid owns only height and width. */}
           <div
             ref={containerRef}
             class={`mcp-ui-root bg-[color:var(--mcp-ui-surface,var(--color-white,#fff))] dark:bg-[color:var(--mcp-ui-surface,var(--color-gray-800,#1f2937))] rounded-lg shadow-[var(--mcp-ui-shadow,var(--shadow-sm))] border border-[color:var(--mcp-ui-border,var(--color-gray-200,#e5e7eb))] dark:border-[color:var(--mcp-ui-border,var(--color-gray-700,#374151))] overflow-hidden ${
               error() ? 'hidden' : ''
             } ${isExpanded() ? 'flex-1 min-h-0' : ''}`}
-            style={
-              isExpanded()
-                ? `height: 100%; width: ${params().width ?? '100%'};`
-                : `height: ${params().height ?? '400px'}; width: ${params().width ?? '100%'};`
-            }
+            style={{
+              height: isExpanded() ? '100%' : params().height ?? '400px',
+              width: params().width ?? '100%',
+            }}
           />
           {props.legend}
           <Show when={exportError()}>

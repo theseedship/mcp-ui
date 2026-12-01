@@ -5,6 +5,13 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [8.3.0] - Controlled graph selection
+
+- Pass `selectedNodeId` to highlight a node without changing the graph viewport.
+  Use `onNodeClick` to report clicks back to the host. An absent ID clears the highlight.
+- Preserve G6 canvas positioning when the export menu opens and when the
+  graph moves between its inline and expanded views.
+
 ## [8.2.0] - Graph reading view and PNG export
 
 - Opt in to `GraphRenderer.readingView` with a minimum zoom and a focus node.
