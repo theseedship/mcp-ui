@@ -258,6 +258,8 @@ function downloadBlob(content: string | Blob, filename: string, mimeType?: strin
   URL.revokeObjectURL(url);
 }
 
+const GRAPH_PNG_EXPORT_TIMEOUT_MS = 10_000;
+
 const GRAPH_TOOLBAR_BUTTON_CLASS =
   'px-2 py-1 text-xs bg-[color:var(--mcp-ui-surface,var(--color-white,#fff))] dark:bg-[color:var(--mcp-ui-surface,var(--color-gray-800,#1f2937))] border border-[color:var(--mcp-ui-border,var(--color-gray-200,#e5e7eb))] dark:border-[color:var(--mcp-ui-border,var(--color-gray-600,#4b5563))] rounded shadow-[var(--mcp-ui-shadow,var(--shadow-sm))] hover:bg-[color:var(--mcp-ui-surface-hover,var(--color-gray-50,#f9fafb))] dark:hover:bg-[color:var(--mcp-ui-surface-hover,var(--color-gray-700,#374151))] text-[color:var(--mcp-ui-fg,var(--color-gray-700,#374151))] dark:text-[color:var(--mcp-ui-fg,var(--color-gray-300,#d1d5db))]';
 
@@ -285,6 +287,7 @@ export const GraphRenderer: Component<GraphRendererProps> = (props) => {
   const [error, setError] = createSignal<string | undefined>();
   const [exportMenuOpen, setExportMenuOpen] = createSignal(false);
   const [exportError, setExportError] = createSignal<string | undefined>();
+  const [exportingPng, setExportingPng] = createSignal(false);
   const [canRecenter, setCanRecenter] = createSignal(false);
   const [wrapperExpanded, setWrapperExpanded] = createSignal(false);
   let containerRef: HTMLDivElement | undefined;
@@ -296,6 +299,7 @@ export const GraphRenderer: Component<GraphRendererProps> = (props) => {
   let stopTheme: (() => void) | undefined;
   let disposed = false;
   let recenteredInFullscreen = false;
+  let cancelPngExportWait: (() => void) | undefined;
 
   const applyReadingView = async (graph: import('@antv/g6').Graph) => {
     const view = props.readingView;
@@ -366,6 +370,7 @@ export const GraphRenderer: Component<GraphRendererProps> = (props) => {
     })();
     return () => {
     disposed = true;
+    cancelPngExportWait?.();
     stopTheme?.();
     try {
       graphInstance?.destroy();
@@ -425,10 +430,23 @@ export const GraphRenderer: Component<GraphRendererProps> = (props) => {
   };
 
   const handleExportPNG = async () => {
-    if (!graphInstance) return;
+    if (!graphInstance || cancelPngExportWait) return;
+    const graph = graphInstance;
     setExportError(undefined);
+    setExportingPng(true);
+
+    // G6's snapshot promise may stay pending if encoding fails in its render
+    // listener. Limit the wait and ignore the result after timeout or disposal.
+    let deadline: ReturnType<typeof setTimeout> | undefined;
+    const interrupted = new Promise<never>((_, reject) => {
+      cancelPngExportWait = () => reject(new Error('PNG export interrupted'));
+      deadline = setTimeout(cancelPngExportWait, GRAPH_PNG_EXPORT_TIMEOUT_MS);
+    });
     try {
-      const dataUrl: string | undefined = await graphInstance.toDataURL?.({ type: 'image/png' });
+      const dataUrl: string | undefined = await Promise.race([
+        Promise.resolve().then(() => graph.toDataURL?.({ type: 'image/png' })),
+        interrupted,
+      ]);
       if (disposed) return;
       const png = dataUrl || containerRef?.querySelector('canvas')?.toDataURL('image/png');
       if (!png) {
@@ -439,7 +457,12 @@ export const GraphRenderer: Component<GraphRendererProps> = (props) => {
     } catch {
       if (!disposed) setExportError(strings.graphPngExportFailed);
     } finally {
-      if (!disposed) setExportMenuOpen(false);
+      clearTimeout(deadline);
+      cancelPngExportWait = undefined;
+      if (!disposed) {
+        setExportingPng(false);
+        setExportMenuOpen(false);
+      }
     }
   };
 
@@ -521,6 +544,7 @@ export const GraphRenderer: Component<GraphRendererProps> = (props) => {
                     label: strings.graphDownloadPng,
                     onClick: handleExportPNG,
                     hint: strings.graphDownloadPngHint,
+                    disabled: exportingPng,
                   },
                   {
                     label: strings.graphDownloadMermaid,
@@ -538,7 +562,8 @@ export const GraphRenderer: Component<GraphRendererProps> = (props) => {
                   <button
                     type="button"
                     onClick={item.onClick}
-                    class="w-full text-left px-3 py-2 hover:bg-[color:var(--mcp-ui-surface-hover,var(--color-gray-100,#f3f4f6))] dark:hover:bg-[color:var(--mcp-ui-surface-hover,var(--color-gray-700,#374151))] text-[color:var(--mcp-ui-fg,var(--color-gray-700,#374151))] dark:text-[color:var(--mcp-ui-fg,var(--color-gray-300,#d1d5db))] border-b border-[color:var(--mcp-ui-border,var(--color-gray-100,#f3f4f6))] dark:border-[color:var(--mcp-ui-border,var(--color-gray-700,#374151))] last:border-b-0"
+                    disabled={item.disabled?.()}
+                    class="w-full text-left px-3 py-2 disabled:opacity-50 hover:bg-[color:var(--mcp-ui-surface-hover,var(--color-gray-100,#f3f4f6))] dark:hover:bg-[color:var(--mcp-ui-surface-hover,var(--color-gray-700,#374151))] text-[color:var(--mcp-ui-fg,var(--color-gray-700,#374151))] dark:text-[color:var(--mcp-ui-fg,var(--color-gray-300,#d1d5db))] border-b border-[color:var(--mcp-ui-border,var(--color-gray-100,#f3f4f6))] dark:border-[color:var(--mcp-ui-border,var(--color-gray-700,#374151))] last:border-b-0"
                   >
                     <div class="font-medium">{item.label}</div>
                     <div class="text-[10px] text-[color:var(--mcp-ui-fg-muted,var(--color-gray-500,#6b7280))] dark:text-[color:var(--mcp-ui-fg-subtle,var(--color-gray-400,#9ca3af))]">
