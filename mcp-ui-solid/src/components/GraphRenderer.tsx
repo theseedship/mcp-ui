@@ -19,6 +19,7 @@
  */
 
 import { Component, createSignal, onSettled, flush, Show, For } from 'solid-js';
+import type { JSX } from '@solidjs/web';
 import type { UIComponent } from '../types';
 import type { GraphComponentParams, GraphLayout } from '@seed-ship/mcp-ui-spec';
 import { ExpandableWrapper, useExpanded } from './ExpandableWrapper';
@@ -35,6 +36,7 @@ const GRAPH_THEME_TOKENS = [
   '--mcp-ui-chart-grid',
   '--mcp-ui-chart-axis',
   '--mcp-ui-chart-label',
+  '--mcp-ui-chart-label-background',
 ] as const;
 
 /** G6's option mappers outrank datum.style, so explicitly retain the latter. */
@@ -57,6 +59,9 @@ function graphThemeOptions(p: GraphComponentParams, tokens: Record<string, strin
       style: (datum: any) => ({
         ...(tokens['--mcp-ui-chart-grid'] ? { stroke: tokens['--mcp-ui-chart-grid'] } : {}),
         ...(tokens['--mcp-ui-chart-label'] ? { labelFill: tokens['--mcp-ui-chart-label'] } : {}),
+        ...(tokens['--mcp-ui-chart-label-background']
+          ? { labelBackgroundFill: tokens['--mcp-ui-chart-label-background'] }
+          : {}),
         ...datum.style,
       }),
     },
@@ -253,6 +258,8 @@ function downloadBlob(content: string | Blob, filename: string, mimeType?: strin
   URL.revokeObjectURL(url);
 }
 
+const GRAPH_PNG_EXPORT_TIMEOUT_MS = 10_000;
+
 const GRAPH_TOOLBAR_BUTTON_CLASS =
   'px-2 py-1 text-xs bg-[color:var(--mcp-ui-surface,var(--color-white,#fff))] dark:bg-[color:var(--mcp-ui-surface,var(--color-gray-800,#1f2937))] border border-[color:var(--mcp-ui-border,var(--color-gray-200,#e5e7eb))] dark:border-[color:var(--mcp-ui-border,var(--color-gray-600,#4b5563))] rounded shadow-[var(--mcp-ui-shadow,var(--shadow-sm))] hover:bg-[color:var(--mcp-ui-surface-hover,var(--color-gray-50,#f9fafb))] dark:hover:bg-[color:var(--mcp-ui-surface-hover,var(--color-gray-700,#374151))] text-[color:var(--mcp-ui-fg,var(--color-gray-700,#374151))] dark:text-[color:var(--mcp-ui-fg,var(--color-gray-300,#d1d5db))]';
 
@@ -265,6 +272,10 @@ export interface GraphRendererProps {
   toolbarVariant?: 'hover' | 'always-visible';
   /** Localized visible label. Omit to keep the graph recenter action hidden. */
   recenterLabel?: string;
+  /** Keep fitted labels legible, centering a node when the graph needs more space. */
+  readingView?: { minZoom: number; focusNodeId: string };
+  /** Content below the canvas that moves with the graph into fullscreen. */
+  legend?: JSX.Element;
 }
 
 export const GraphRenderer: Component<GraphRendererProps> = (props) => {
@@ -275,6 +286,8 @@ export const GraphRenderer: Component<GraphRendererProps> = (props) => {
   const [available, setAvailable] = createSignal<boolean | null>(null);
   const [error, setError] = createSignal<string | undefined>();
   const [exportMenuOpen, setExportMenuOpen] = createSignal(false);
+  const [exportError, setExportError] = createSignal<string | undefined>();
+  const [exportingPng, setExportingPng] = createSignal(false);
   const [canRecenter, setCanRecenter] = createSignal(false);
   const [wrapperExpanded, setWrapperExpanded] = createSignal(false);
   let containerRef: HTMLDivElement | undefined;
@@ -286,6 +299,24 @@ export const GraphRenderer: Component<GraphRendererProps> = (props) => {
   let stopTheme: (() => void) | undefined;
   let disposed = false;
   let recenteredInFullscreen = false;
+  let cancelPngExportWait: (() => void) | undefined;
+
+  const applyReadingView = async (graph: import('@antv/g6').Graph) => {
+    const view = props.readingView;
+    if (
+      disposed ||
+      !view ||
+      !Number.isFinite(view.minZoom) ||
+      view.minZoom <= 0 ||
+      graph.getZoom() >= view.minZoom ||
+      !params().nodes.some(({ id }) => id === view.focusNodeId)
+    ) {
+      return;
+    }
+
+    await graph.zoomTo(view.minZoom, false);
+    if (!disposed) await graph.focusElement(view.focusNodeId, false);
+  };
 
   onSettled(() => {
     void (async () => {
@@ -305,6 +336,7 @@ export const GraphRenderer: Component<GraphRendererProps> = (props) => {
 
       graphInstance = new (Graph as any)(config);
       await graphInstance.render();
+      if (p.fitView !== false) await applyReadingView(graphInstance);
       if (disposed) return;
       setCanRecenter(typeof graphInstance.fitView === 'function');
       const syncTheme = () => {
@@ -338,6 +370,7 @@ export const GraphRenderer: Component<GraphRendererProps> = (props) => {
     })();
     return () => {
     disposed = true;
+    cancelPngExportWait?.();
     stopTheme?.();
     try {
       graphInstance?.destroy();
@@ -355,6 +388,7 @@ export const GraphRenderer: Component<GraphRendererProps> = (props) => {
       // The wrapper moves the same canvas. Match its current slot before fitting.
       graphInstance.resize();
       await graphInstance.fitView(undefined, false);
+      await applyReadingView(graphInstance);
     } catch (err) {
       if (disposed) return;
       telemetry?.dispatch({
@@ -396,26 +430,40 @@ export const GraphRenderer: Component<GraphRendererProps> = (props) => {
   };
 
   const handleExportPNG = async () => {
-    if (!graphInstance) return;
+    if (!graphInstance || cancelPngExportWait) return;
+    const graph = graphInstance;
+    setExportError(undefined);
+    setExportingPng(true);
+
+    // G6's snapshot promise may stay pending if encoding fails in its render
+    // listener. Limit the wait and ignore the result after timeout or disposal.
+    let deadline: ReturnType<typeof setTimeout> | undefined;
+    const interrupted = new Promise<never>((_, reject) => {
+      cancelPngExportWait = () => reject(new Error('PNG export interrupted'));
+      deadline = setTimeout(cancelPngExportWait, GRAPH_PNG_EXPORT_TIMEOUT_MS);
+    });
     try {
-      // G6 v5 exposes `toDataURL()` on the graph instance.
-      const dataUrl: string = await graphInstance.toDataURL?.('image/png');
-      if (!dataUrl) {
-        // Fallback: try to grab the underlying canvas directly.
-        const canvas = containerRef?.querySelector('canvas');
-        if (canvas) {
-          const url = (canvas as HTMLCanvasElement).toDataURL('image/png');
-          await downloadDataUrl(url, `${graphFilenameStem(params())}.png`);
-        } else {
-          setError(strings.graphPngUnsupported);
-        }
-      } else {
-        await downloadDataUrl(dataUrl, `${graphFilenameStem(params())}.png`);
+      const dataUrl: string | undefined = await Promise.race([
+        Promise.resolve().then(() => graph.toDataURL?.({ type: 'image/png' })),
+        interrupted,
+      ]);
+      if (disposed) return;
+      const png = dataUrl || containerRef?.querySelector('canvas')?.toDataURL('image/png');
+      if (!png) {
+        setExportError(strings.graphPngUnsupported);
+        return;
       }
-    } catch (err) {
-      setError(err instanceof Error ? err.message : strings.graphPngExportFailed);
+      downloadDataUrl(png, `${graphFilenameStem(params())}.png`);
+    } catch {
+      if (!disposed) setExportError(strings.graphPngExportFailed);
+    } finally {
+      clearTimeout(deadline);
+      cancelPngExportWait = undefined;
+      if (!disposed) {
+        setExportingPng(false);
+        setExportMenuOpen(false);
+      }
     }
-    setExportMenuOpen(false);
   };
 
   return (
@@ -496,6 +544,7 @@ export const GraphRenderer: Component<GraphRendererProps> = (props) => {
                     label: strings.graphDownloadPng,
                     onClick: handleExportPNG,
                     hint: strings.graphDownloadPngHint,
+                    disabled: exportingPng,
                   },
                   {
                     label: strings.graphDownloadMermaid,
@@ -513,7 +562,8 @@ export const GraphRenderer: Component<GraphRendererProps> = (props) => {
                   <button
                     type="button"
                     onClick={item.onClick}
-                    class="w-full text-left px-3 py-2 hover:bg-[color:var(--mcp-ui-surface-hover,var(--color-gray-100,#f3f4f6))] dark:hover:bg-[color:var(--mcp-ui-surface-hover,var(--color-gray-700,#374151))] text-[color:var(--mcp-ui-fg,var(--color-gray-700,#374151))] dark:text-[color:var(--mcp-ui-fg,var(--color-gray-300,#d1d5db))] border-b border-[color:var(--mcp-ui-border,var(--color-gray-100,#f3f4f6))] dark:border-[color:var(--mcp-ui-border,var(--color-gray-700,#374151))] last:border-b-0"
+                    disabled={item.disabled?.()}
+                    class="w-full text-left px-3 py-2 disabled:opacity-50 hover:bg-[color:var(--mcp-ui-surface-hover,var(--color-gray-100,#f3f4f6))] dark:hover:bg-[color:var(--mcp-ui-surface-hover,var(--color-gray-700,#374151))] text-[color:var(--mcp-ui-fg,var(--color-gray-700,#374151))] dark:text-[color:var(--mcp-ui-fg,var(--color-gray-300,#d1d5db))] border-b border-[color:var(--mcp-ui-border,var(--color-gray-100,#f3f4f6))] dark:border-[color:var(--mcp-ui-border,var(--color-gray-700,#374151))] last:border-b-0"
                   >
                     <div class="font-medium">{item.label}</div>
                     <div class="text-[10px] text-[color:var(--mcp-ui-fg-muted,var(--color-gray-500,#6b7280))] dark:text-[color:var(--mcp-ui-fg-subtle,var(--color-gray-400,#9ca3af))]">
@@ -537,6 +587,12 @@ export const GraphRenderer: Component<GraphRendererProps> = (props) => {
                 : `height: ${params().height ?? '400px'}; width: ${params().width ?? '100%'};`
             }
           />
+          {props.legend}
+          <Show when={exportError()}>
+            <p role="alert" class="mt-2 text-sm text-[color:var(--mcp-ui-danger,var(--color-red-600))]">
+              {exportError()}
+            </p>
+          </Show>
           {/* Fallback ladder (P2.5): degrade to an edge/node table on error
               rather than showing a bare message. Export menu stays usable. */}
           <Show when={error()}>
@@ -564,10 +620,13 @@ function graphFilenameStem(params: GraphComponentParams): string {
   return base || 'graph';
 }
 
-async function downloadDataUrl(dataUrl: string, filename: string): Promise<void> {
-  const res = await fetch(dataUrl);
-  const blob = await res.blob();
-  downloadBlob(blob, filename);
+function downloadDataUrl(dataUrl: string, filename: string): void {
+  // Decode the PNG locally so the export works under a strict connect-src.
+  const mimeType = 'image/png';
+  const prefix = `data:${mimeType};base64,`;
+  if (!dataUrl.startsWith(prefix)) throw new Error('Invalid PNG data URL');
+  const bytes = Uint8Array.from(atob(dataUrl.slice(prefix.length)), (char) => char.charCodeAt(0));
+  downloadBlob(new Blob([bytes], { type: mimeType }), filename);
 }
 
 // Re-export for tests + consumers that want to compose their own export menu
