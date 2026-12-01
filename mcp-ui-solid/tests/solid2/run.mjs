@@ -13,7 +13,7 @@ import { qualifyBrowser } from './browser.mjs'
 import { assessSSRBoundaryDiagnostics } from './ssr-boundary-diagnostics.mjs'
 
 const here = dirname(fileURLToPath(import.meta.url)), sourceRoot = resolve(here, '../../..')
-const expectedVersion = '8.1.0'
+const expectedVersion = '8.2.0'
 export const hasMigrationDiagnostic = text => /\[(?:CAUGHT_REACTIVE_READ|STRICT_READ_UNTRACKED|REACTIVE_WRITE_IN_OWNED_SCOPE|EFFECT_RELAY_TEAR|EFFECT_WRITES_OWN_SOURCE|PRIMITIVE_IN_[A-Z_]+|MISSING_EFFECT_FN|NO_OWNER_[A-Z_]+|SSR_[A-Z_]+)\]|hydration (?:key miss|completed[^\n]*unclaimed|mismatch|error)/i.test(text)
 export const hasBareZoomImport = text => /\bimport\s*\(\s*(?:\/\*[\s\S]*?\*\/\s*)?(['"`])chartjs-plugin-zoom\1\s*\)/.test(text)
 

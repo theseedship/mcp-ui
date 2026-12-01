@@ -5,6 +5,16 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [8.2.0] - Graph reading view and PNG export
+
+- Opt in to `GraphRenderer.readingView` with a minimum zoom and a focus node.
+  The renderer centers that node when fitting the whole graph would make
+  labels too small.
+- Use the optional `legend` slot to keep a graph key alongside the canvas in
+  the inline and expanded views.
+- Download graph PNGs under a strict Content Security Policy. A PNG export
+  failure shows a dedicated message and leaves the graph interactive.
+
 ## [8.1.0] - Graph recenter action
 
 - Pass `recenterLabel` to `GraphRenderer` to fit all nodes in the current

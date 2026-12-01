@@ -19,6 +19,7 @@
  */
 
 import { Component, createSignal, onSettled, flush, Show, For } from 'solid-js';
+import type { JSX } from '@solidjs/web';
 import type { UIComponent } from '../types';
 import type { GraphComponentParams, GraphLayout } from '@seed-ship/mcp-ui-spec';
 import { ExpandableWrapper, useExpanded } from './ExpandableWrapper';
@@ -35,6 +36,7 @@ const GRAPH_THEME_TOKENS = [
   '--mcp-ui-chart-grid',
   '--mcp-ui-chart-axis',
   '--mcp-ui-chart-label',
+  '--mcp-ui-chart-label-background',
 ] as const;
 
 /** G6's option mappers outrank datum.style, so explicitly retain the latter. */
@@ -57,6 +59,9 @@ function graphThemeOptions(p: GraphComponentParams, tokens: Record<string, strin
       style: (datum: any) => ({
         ...(tokens['--mcp-ui-chart-grid'] ? { stroke: tokens['--mcp-ui-chart-grid'] } : {}),
         ...(tokens['--mcp-ui-chart-label'] ? { labelFill: tokens['--mcp-ui-chart-label'] } : {}),
+        ...(tokens['--mcp-ui-chart-label-background']
+          ? { labelBackgroundFill: tokens['--mcp-ui-chart-label-background'] }
+          : {}),
         ...datum.style,
       }),
     },
@@ -265,6 +270,10 @@ export interface GraphRendererProps {
   toolbarVariant?: 'hover' | 'always-visible';
   /** Localized visible label. Omit to keep the graph recenter action hidden. */
   recenterLabel?: string;
+  /** Keep fitted labels legible, centering a node when the graph needs more space. */
+  readingView?: { minZoom: number; focusNodeId: string };
+  /** Content below the canvas that moves with the graph into fullscreen. */
+  legend?: JSX.Element;
 }
 
 export const GraphRenderer: Component<GraphRendererProps> = (props) => {
@@ -275,6 +284,7 @@ export const GraphRenderer: Component<GraphRendererProps> = (props) => {
   const [available, setAvailable] = createSignal<boolean | null>(null);
   const [error, setError] = createSignal<string | undefined>();
   const [exportMenuOpen, setExportMenuOpen] = createSignal(false);
+  const [exportError, setExportError] = createSignal<string | undefined>();
   const [canRecenter, setCanRecenter] = createSignal(false);
   const [wrapperExpanded, setWrapperExpanded] = createSignal(false);
   let containerRef: HTMLDivElement | undefined;
@@ -286,6 +296,23 @@ export const GraphRenderer: Component<GraphRendererProps> = (props) => {
   let stopTheme: (() => void) | undefined;
   let disposed = false;
   let recenteredInFullscreen = false;
+
+  const applyReadingView = async (graph: import('@antv/g6').Graph) => {
+    const view = props.readingView;
+    if (
+      disposed ||
+      !view ||
+      !Number.isFinite(view.minZoom) ||
+      view.minZoom <= 0 ||
+      graph.getZoom() >= view.minZoom ||
+      !params().nodes.some(({ id }) => id === view.focusNodeId)
+    ) {
+      return;
+    }
+
+    await graph.zoomTo(view.minZoom, false);
+    if (!disposed) await graph.focusElement(view.focusNodeId, false);
+  };
 
   onSettled(() => {
     void (async () => {
@@ -305,6 +332,7 @@ export const GraphRenderer: Component<GraphRendererProps> = (props) => {
 
       graphInstance = new (Graph as any)(config);
       await graphInstance.render();
+      if (p.fitView !== false) await applyReadingView(graphInstance);
       if (disposed) return;
       setCanRecenter(typeof graphInstance.fitView === 'function');
       const syncTheme = () => {
@@ -355,6 +383,7 @@ export const GraphRenderer: Component<GraphRendererProps> = (props) => {
       // The wrapper moves the same canvas. Match its current slot before fitting.
       graphInstance.resize();
       await graphInstance.fitView(undefined, false);
+      await applyReadingView(graphInstance);
     } catch (err) {
       if (disposed) return;
       telemetry?.dispatch({
@@ -397,25 +426,21 @@ export const GraphRenderer: Component<GraphRendererProps> = (props) => {
 
   const handleExportPNG = async () => {
     if (!graphInstance) return;
+    setExportError(undefined);
     try {
-      // G6 v5 exposes `toDataURL()` on the graph instance.
-      const dataUrl: string = await graphInstance.toDataURL?.('image/png');
-      if (!dataUrl) {
-        // Fallback: try to grab the underlying canvas directly.
-        const canvas = containerRef?.querySelector('canvas');
-        if (canvas) {
-          const url = (canvas as HTMLCanvasElement).toDataURL('image/png');
-          await downloadDataUrl(url, `${graphFilenameStem(params())}.png`);
-        } else {
-          setError(strings.graphPngUnsupported);
-        }
-      } else {
-        await downloadDataUrl(dataUrl, `${graphFilenameStem(params())}.png`);
+      const dataUrl: string | undefined = await graphInstance.toDataURL?.({ type: 'image/png' });
+      if (disposed) return;
+      const png = dataUrl || containerRef?.querySelector('canvas')?.toDataURL('image/png');
+      if (!png) {
+        setExportError(strings.graphPngUnsupported);
+        return;
       }
-    } catch (err) {
-      setError(err instanceof Error ? err.message : strings.graphPngExportFailed);
+      downloadDataUrl(png, `${graphFilenameStem(params())}.png`);
+    } catch {
+      if (!disposed) setExportError(strings.graphPngExportFailed);
+    } finally {
+      if (!disposed) setExportMenuOpen(false);
     }
-    setExportMenuOpen(false);
   };
 
   return (
@@ -537,6 +562,12 @@ export const GraphRenderer: Component<GraphRendererProps> = (props) => {
                 : `height: ${params().height ?? '400px'}; width: ${params().width ?? '100%'};`
             }
           />
+          {props.legend}
+          <Show when={exportError()}>
+            <p role="alert" class="mt-2 text-sm text-[color:var(--mcp-ui-danger,var(--color-red-600))]">
+              {exportError()}
+            </p>
+          </Show>
           {/* Fallback ladder (P2.5): degrade to an edge/node table on error
               rather than showing a bare message. Export menu stays usable. */}
           <Show when={error()}>
@@ -564,10 +595,13 @@ function graphFilenameStem(params: GraphComponentParams): string {
   return base || 'graph';
 }
 
-async function downloadDataUrl(dataUrl: string, filename: string): Promise<void> {
-  const res = await fetch(dataUrl);
-  const blob = await res.blob();
-  downloadBlob(blob, filename);
+function downloadDataUrl(dataUrl: string, filename: string): void {
+  // Decode the PNG locally so the export works under a strict connect-src.
+  const mimeType = 'image/png';
+  const prefix = `data:${mimeType};base64,`;
+  if (!dataUrl.startsWith(prefix)) throw new Error('Invalid PNG data URL');
+  const bytes = Uint8Array.from(atob(dataUrl.slice(prefix.length)), (char) => char.charCodeAt(0));
+  downloadBlob(new Blob([bytes], { type: mimeType }), filename);
 }
 
 // Re-export for tests + consumers that want to compose their own export menu
