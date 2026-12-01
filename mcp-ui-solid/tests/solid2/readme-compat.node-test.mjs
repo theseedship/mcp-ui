@@ -83,11 +83,11 @@ test('negative: stale or mutated README text is rejected', () => {
   matches(checkReadmeCompat(readme.replace(START, ''), pkg), /exactly one <!-- solid-compat:start/)
   matches(checkReadmeCompat(readme + `\n${END}\n`, pkg), /exactly one <!-- solid-compat:end/)
   matches(
-    checkReadmeCompat(stale(`| \`8.0.0\` | \`latest\` | \`${web}\``, `| \`8.0.0\` | \`latest\` | \`2.0.0\``), pkg),
+    checkReadmeCompat(stale(`| \`${pkg.version}\` | \`latest\` | \`${web}\``, `| \`${pkg.version}\` | \`latest\` | \`2.0.0\``), pkg),
     /solid-js cell/,
   )
-  matches(checkReadmeCompat(stale(`| \`8.0.0\` | \`latest\` | \`${web}\` | \`${web}\` |`, `| \`8.0.0\` | \`latest\` | \`${web}\` | \`2.0.0\` |`), pkg), /@solidjs\/web cell/)
-  matches(checkReadmeCompat(stale('| `8.0.0` | `latest`', '| `8.0.0` | —'), pkg), /dist-tag latest/)
+  matches(checkReadmeCompat(stale(`| \`${pkg.version}\` | \`latest\` | \`${web}\` | \`${web}\` |`, `| \`${pkg.version}\` | \`latest\` | \`${web}\` | \`2.0.0\` |`), pkg), /@solidjs\/web cell/)
+  matches(checkReadmeCompat(stale(`| \`${pkg.version}\` | \`latest\``, `| \`${pkg.version}\` | —`), pkg), /dist-tag latest/)
   matches(checkReadmeCompat(stale('| `8.0.0-solid2.4` | —', '| `8.0.0-solid2.4` | `latest`'), pkg), /dist-tag latest/)
   matches(checkReadmeCompat(readme, { ...pkg, version: '8.0.0-solid2.9' }), /exactly one matrix row for 8.0.0-solid2.9/)
   matches(checkReadmeCompat(readme.replace(/^pnpm add @seed-ship\/mcp-ui-solid@\S+/m, 'pnpm add @seed-ship/mcp-ui-solid@8.0.0-solid2.4'), pkg), /install line/)

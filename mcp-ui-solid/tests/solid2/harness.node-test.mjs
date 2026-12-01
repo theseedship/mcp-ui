@@ -25,7 +25,7 @@ test('tarball workflows check out and verify the exact PR head instead of its sy
 })
 
 test('8.0.0-solid2.3 (RC.21) and published 8.0.0-solid2.4 (2.0.0 peers) are rejected by the Solid 2.0.4 stable host guard', () => {
-  const candidate = { version: '8.0.0', peerDependencies: { 'solid-js': '2.0.4', '@solidjs/web': '2.0.4' } }
+  const candidate = { version: '8.1.0', peerDependencies: { 'solid-js': '2.0.4', '@solidjs/web': '2.0.4' } }
   const rc21 = { version: '8.0.0-solid2.3', peerDependencies: { 'solid-js': '2.0.0-rc.21', '@solidjs/web': '2.0.0-rc.21' } }
   const published = { version: '8.0.0-solid2.4', peerDependencies: { 'solid-js': '2.0.0', '@solidjs/web': '2.0.0' } }
   assert.doesNotThrow(() => assertSolid2HostCompatibility(candidate))

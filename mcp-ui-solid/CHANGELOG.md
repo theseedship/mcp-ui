@@ -5,6 +5,12 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [8.1.0] - Graph recenter action
+
+- Pass `recenterLabel` to `GraphRenderer` to fit all nodes in the current
+  viewport. The action appears in both inline and fullscreen views.
+- Solid peers remain pinned to `2.0.4`.
+
 ## [8.0.0] - Stable Solid 2.0.4 release candidate
 
 - Promote the qualified Solid 2 renderer to the stable channel with exact
