@@ -412,12 +412,14 @@ export const GraphRenderer: Component<GraphRendererProps> = (props) => {
       const isCurrent = () =>
         active && !disposed && readyGraph() === ready && props.component.id === id;
       const geometry = () => {
-        if (!isCurrent() || cameraFitsInFlight > 0) return;
+        const expanded = wrapperExpanded();
+        // Closing after a fullscreen recenter queues an inline fit for the next frame.
+        if (!isCurrent() || cameraFitsInFlight > 0 || (!expanded && recenteredInFullscreen)) return;
         const [width, height] = instance.getSize();
         if (![width, height].every((size) => Number.isFinite(size) && size > 0 && size <= MAX_CAMERA_PIXELS)) {
           return;
         }
-        return { width, height, fullscreen: wrapperExpanded() || isExpanded() };
+        return { width, height, fullscreen: expanded || isExpanded() };
       };
       const validZoom = (zoom: number) => {
         const [minZoom, maxZoom] = instance.getZoomRange() ?? [0.01, 10];
@@ -673,7 +675,7 @@ export const GraphRenderer: Component<GraphRendererProps> = (props) => {
         copyData={toJSON(params())}
         copyLabel={strings.graphCopy}
         toolbarVariant={props.toolbarVariant}
-        onExpandedChange={props.recenterLabel ? handleExpandedChange : undefined}
+        onExpandedChange={props.recenterLabel || props.onCameraReady ? handleExpandedChange : undefined}
       >
         <div
           class={`relative w-full ${params().className ?? ''} ${
