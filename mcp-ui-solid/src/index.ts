@@ -115,6 +115,7 @@ export type { CitationEntry } from './types'
 
 // Graph primitive (v6.0.0 — peer @antv/g6 ^5)
 export { GraphRenderer, isG6Available, graphToMermaid, graphToJSON } from './components/GraphRenderer'
+export type { GraphCameraControls, GraphCameraSnapshot } from './components/GraphRenderer'
 
 // Runtime debug mode + perf marks (v5.4.0)
 export { setDebugMode, isDebugEnabled } from './utils/logger'
