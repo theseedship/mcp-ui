@@ -264,6 +264,31 @@ const CONTROLLED_SELECTION_STATE = 'mcp-ui-controlled-selection';
 const GRAPH_TOOLBAR_BUTTON_CLASS =
   'px-2 py-1 text-xs bg-[color:var(--mcp-ui-surface,var(--color-white,#fff))] dark:bg-[color:var(--mcp-ui-surface,var(--color-gray-800,#1f2937))] border border-[color:var(--mcp-ui-border,var(--color-gray-200,#e5e7eb))] dark:border-[color:var(--mcp-ui-border,var(--color-gray-600,#4b5563))] rounded shadow-[var(--mcp-ui-shadow,var(--shadow-sm))] hover:bg-[color:var(--mcp-ui-surface-hover,var(--color-gray-50,#f9fafb))] dark:hover:bg-[color:var(--mcp-ui-surface-hover,var(--color-gray-700,#374151))] text-[color:var(--mcp-ui-fg,var(--color-gray-700,#374151))] dark:text-[color:var(--mcp-ui-fg,var(--color-gray-300,#d1d5db))]';
 
+/** Viewport geometry in CSS pixels. Hosts own the identity and lifetime of a saved view. */
+export interface GraphCameraSnapshot {
+  readonly zoom: number;
+  readonly origin: readonly [number, number];
+  readonly width: number;
+  readonly height: number;
+  readonly fullscreen: boolean;
+}
+
+export interface GraphCameraControls {
+  /** Returns a copy of the ready camera geometry, or undefined if unavailable. */
+  capture(): GraphCameraSnapshot | undefined;
+  /** Restores compatible geometry without animation. Stale or incompatible requests return false. */
+  restore(snapshot: GraphCameraSnapshot): Promise<boolean>;
+}
+
+const MAX_CAMERA_PIXELS = 1_000_000;
+
+function validCameraOrigin(origin: unknown): origin is readonly [number, number] {
+  return Array.isArray(origin) && origin.length === 2 &&
+    [origin[0], origin[1]].every((coordinate) =>
+      Number.isFinite(coordinate) && Math.abs(coordinate) <= MAX_CAMERA_PIXELS
+    );
+}
+
 export interface GraphRendererProps {
   component: UIComponent;
   /**
@@ -281,6 +306,8 @@ export interface GraphRendererProps {
   selectedNodeId?: string;
   /** Report clicks on graph nodes. The host can update selectedNodeId in response. */
   onNodeClick?: (nodeId: string) => void;
+  /** Receive camera controls after the graph and its initial reading view are ready. */
+  onCameraReady?: (camera: GraphCameraControls) => void;
 }
 
 export const GraphRenderer: Component<GraphRendererProps> = (props) => {
@@ -309,6 +336,8 @@ export const GraphRenderer: Component<GraphRendererProps> = (props) => {
   let stopTheme: (() => void) | undefined;
   let disposed = false;
   let recenteredInFullscreen = false;
+  let cameraEpoch = 0;
+  let cameraFitsInFlight = 0;
   let cancelPngExportWait: (() => void) | undefined;
 
   let highlightedNodeId: string | undefined;
@@ -369,6 +398,73 @@ export const GraphRenderer: Component<GraphRendererProps> = (props) => {
       };
       instance.on('node:click', onClick);
       return () => { instance.off('node:click', onClick); };
+    }
+  );
+
+  createEffect(
+    () => ({ notify: props.onCameraReady, ready: readyGraph(), id: props.component.id }),
+    ({ notify, ready, id }) => {
+      if (!notify || !ready || id !== ready.componentId || disposed) return;
+      const { instance } = ready;
+      let active = true;
+      let restoring = false;
+
+      const isCurrent = () =>
+        active && !disposed && readyGraph() === ready && props.component.id === id;
+      const geometry = () => {
+        const expanded = wrapperExpanded();
+        // Closing after a fullscreen recenter queues an inline fit for the next frame.
+        if (!isCurrent() || cameraFitsInFlight > 0 || (!expanded && recenteredInFullscreen)) return;
+        const [width, height] = instance.getSize();
+        if (![width, height].every((size) => Number.isFinite(size) && size > 0 && size <= MAX_CAMERA_PIXELS)) {
+          return;
+        }
+        return { width, height, fullscreen: expanded || isExpanded() };
+      };
+      const validZoom = (zoom: number) => {
+        const [minZoom, maxZoom] = instance.getZoomRange() ?? [0.01, 10];
+        return Number.isFinite(zoom) && zoom > 0 && zoom >= minZoom && zoom <= maxZoom;
+      };
+
+      notify({
+        capture() {
+          if (restoring) return;
+          const viewport = geometry();
+          if (!viewport) return;
+          const zoom = instance.getZoom();
+          const [x, y] = instance.getViewportByCanvas([0, 0]);
+          const origin = [x, y] as const;
+          if (validZoom(zoom) && validCameraOrigin(origin)) {
+            return { ...viewport, zoom, origin };
+          }
+        },
+        async restore(snapshot) {
+          if (restoring || !snapshot) return false;
+          const { origin, zoom, width, height, fullscreen } = snapshot;
+          const compatible = () => {
+            const viewport = geometry();
+            return !!viewport && viewport.width === width && viewport.height === height && viewport.fullscreen === fullscreen;
+          };
+          if (!compatible() || !validZoom(zoom) || !validCameraOrigin(origin)) return false;
+
+          const [x, y] = origin;
+          const epoch = cameraEpoch;
+          restoring = true;
+          try {
+            await instance.zoomTo(zoom, false);
+            if (epoch !== cameraEpoch || !compatible()) return false;
+            const [currentX, currentY] = instance.getViewportByCanvas([0, 0]);
+            if (!validCameraOrigin([currentX, currentY])) return false;
+            await instance.translateBy([x - currentX, y - currentY], false);
+            return epoch === cameraEpoch && compatible();
+          } catch {
+            return false;
+          } finally {
+            restoring = false;
+          }
+        },
+      });
+      return () => { active = false; };
     }
   );
 
@@ -461,6 +557,8 @@ export const GraphRenderer: Component<GraphRendererProps> = (props) => {
 
   const fitGraphView = async () => {
     if (!graphInstance || !canRecenter() || error()) return;
+    cameraEpoch += 1;
+    cameraFitsInFlight += 1;
     try {
       // The wrapper moves the same canvas. Match its current slot before fitting.
       graphInstance.resize();
@@ -475,6 +573,8 @@ export const GraphRenderer: Component<GraphRendererProps> = (props) => {
         componentType: 'graph',
         ts: Date.now(),
       });
+    } finally {
+      cameraFitsInFlight -= 1;
     }
   };
 
@@ -484,6 +584,7 @@ export const GraphRenderer: Component<GraphRendererProps> = (props) => {
   };
 
   const handleExpandedChange = (expanded: boolean) => {
+    cameraEpoch += 1;
     setWrapperExpanded(expanded);
     if (expanded || !recenteredInFullscreen) return;
     // ExpandableWrapper reattaches the canvas in its own effect. Measure the
@@ -574,7 +675,7 @@ export const GraphRenderer: Component<GraphRendererProps> = (props) => {
         copyData={toJSON(params())}
         copyLabel={strings.graphCopy}
         toolbarVariant={props.toolbarVariant}
-        onExpandedChange={props.recenterLabel ? handleExpandedChange : undefined}
+        onExpandedChange={props.recenterLabel || props.onCameraReady ? handleExpandedChange : undefined}
       >
         <div
           class={`relative w-full ${params().className ?? ''} ${

@@ -99,10 +99,15 @@ jobs:
         run: node mcp-ui-solid/tests/theme/browser.mjs --host
 
       - name: Pack the exact Solid package for qualification
+        id: solid-tarball
         working-directory: mcp-ui-solid
         run: |
           mkdir -p "$RUNNER_TEMP/mcpui-solid2-artifacts"
           pnpm pack --pack-destination "$RUNNER_TEMP/mcpui-solid2-artifacts"
+          version=$(node -p "require('./package.json').version")
+          tarball="$RUNNER_TEMP/mcpui-solid2-artifacts/seed-ship-mcp-ui-solid-$version.tgz"
+          test -f "$tarball"
+          printf 'path=%s\n' "$tarball" >> "$GITHUB_OUTPUT"
 
       - name: Pack the Spec fixture for consumer qualification
         working-directory: mcp-ui-spec
@@ -110,12 +115,13 @@ jobs:
 
       - name: Qualify real tarballs with and without optional engines
         env:
+          MCP_UI_SOLID_TARBALL: ${{ steps.solid-tarball.outputs.path }}
           MCP_THEME_BROWSER_DEPS: ${{ runner.temp }}/mcp-ui-theme-tools/node_modules
         run: |
           for profile in full optional-absent; do
             consumer="$RUNNER_TEMP/mcpui-solid2-$profile"
             node mcp-ui-solid/tests/solid2/run.mjs prepare \
-              --tarball "$RUNNER_TEMP/mcpui-solid2-artifacts/seed-ship-mcp-ui-solid-8.3.0.tgz" \
+              --tarball "$MCP_UI_SOLID_TARBALL" \
               --spec-tarball "$RUNNER_TEMP/mcpui-solid2-artifacts/seed-ship-mcp-ui-spec-6.0.0.tgz" \
               --consumer "$consumer" --profile "$profile"
             pnpm --dir "$consumer" install --ignore-scripts
@@ -126,13 +132,14 @@ jobs:
 
       - name: Qualify KaTeX versions against the same candidate tarball
         env:
+          MCP_UI_SOLID_TARBALL: ${{ steps.solid-tarball.outputs.path }}
           MCP_THEME_BROWSER_DEPS: ${{ runner.temp }}/mcp-ui-theme-tools/node_modules
         run: |
           set -euo pipefail
           for version in 0.18.4 0.18.5 absent; do
             consumer="$RUNNER_TEMP/mcpui-katex-$version"
             node mcp-ui-solid/tests/katex/run.mjs prepare \
-              --tarball "$RUNNER_TEMP/mcpui-solid2-artifacts/seed-ship-mcp-ui-solid-8.3.0.tgz" \
+              --tarball "$MCP_UI_SOLID_TARBALL" \
               --spec-tarball "$RUNNER_TEMP/mcpui-solid2-artifacts/seed-ship-mcp-ui-spec-6.0.0.tgz" \
               --consumer "$consumer" --version "$version"
             pnpm --dir "$consumer" install --ignore-scripts

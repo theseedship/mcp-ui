@@ -1,7 +1,7 @@
 # Solid 2 clean-tarball qualification
 
-The stable Solid 2.0.4 candidate is `8.3.0` for the npm `latest`
-channel. Stable `7.x` / `latest` remains Solid 1. The version string alone is
+The stable Solid 2.0.4 candidate is `8.4.0` for the npm `latest`
+channel. Solid 1 consumers can pin `7.0.0`. The version string alone is
 not qualification or release proof: qualify the exact source HEAD and archive.
 Published `.3` requires RC.21 and `.4` requires exactly 2.0.0; neither can
 qualify 2.0.4. The `.3` incompatibility with a stable host remains an explicit
@@ -44,7 +44,7 @@ Run after the library has been built and the maintainer supplies its tarball:
 
 ```sh
 node mcp-ui-solid/tests/solid2/run.mjs prepare \
-  --tarball /absolute/artifacts/seed-ship-mcp-ui-solid-8.3.0.tgz \
+  --tarball /absolute/artifacts/seed-ship-mcp-ui-solid-8.4.0.tgz \
   --spec-tarball /absolute/artifacts/seed-ship-mcp-ui-spec-6.0.0.tgz \
   --consumer /home/nico/worktrees/mcp-ui-solid2-consumer-full \
   --profile full
