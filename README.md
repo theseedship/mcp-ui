@@ -1,6 +1,6 @@
 # MCP UI Components
 
-MCPUI Solid `8.3.0` targets the npm `latest` channel.
+MCPUI Solid `8.4.0` targets the npm `latest` channel.
 It requires `solid-js` and `@solidjs/web` at exactly `2.0.4`.
 Pin `@seed-ship/mcp-ui-solid@7.0.0` for a Solid 1 application.
 See the [host compatibility matrix](./mcp-ui-solid/README.md#stable-v8-for-solid-2).
@@ -178,7 +178,7 @@ for token setup, tags, and recovery of an interrupted release.
 
 | MCPUI Solid line | Host framework | npm channel | Release path |
 | --- | --- | --- | --- |
-| `8.3.0` | Solid 2.0.4 | `latest` after npm approval | Reviewed stable source, npm staging and 2FA approval |
+| `8.4.0` | Solid 2.0.4 | `latest` after npm approval | Reviewed stable source, npm staging and 2FA approval |
 | `8.0.0-solid2.5` | Solid 2.0.4 | `solid2`, preview | [Separate preview workflow](./.github/SOLID2_PREVIEW_RELEASE.md) |
 | `7.0.0` | Solid 1 | Exact version | Previously published release |
 
@@ -186,7 +186,7 @@ This monorepo contains three packages published under `@seed-ship/`:
 
 | Package | Stable workspace version | Description |
 |---------|---------|-------------|
-| [`@seed-ship/mcp-ui-solid`](./mcp-ui-solid) | 8.3.0 | Solid 2 components for rendering MCP-generated UI |
+| [`@seed-ship/mcp-ui-solid`](./mcp-ui-solid) | 8.4.0 | Solid 2 components for rendering MCP-generated UI |
 | [`@seed-ship/mcp-ui-spec`](./mcp-ui-spec) | 6.0.0 | JSON schemas and Zod validators |
 | [`@seed-ship/mcp-ui-cli`](./mcp-ui-cli) | 5.0.2 | CLI for validation and type generation |
 
@@ -207,7 +207,7 @@ This monorepo contains three packages published under `@seed-ship/`:
 - TypeScript-first, SSR-compatible (SolidStart, Astro)
 
 ```bash
-pnpm add @seed-ship/mcp-ui-solid@8.3.0 solid-js@2.0.4 @solidjs/web@2.0.4
+pnpm add @seed-ship/mcp-ui-solid@8.4.0 solid-js@2.0.4 @solidjs/web@2.0.4
 ```
 
 ### @seed-ship/mcp-ui-spec

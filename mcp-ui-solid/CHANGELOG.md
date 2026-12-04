@@ -5,6 +5,13 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [8.4.0] - Graph camera controls
+
+- Opt in to `GraphRenderer.onCameraReady` to capture the zoom and position of
+  a rendered graph and restore them in a compatible viewport.
+- Restoration rejects stale controls, invalid or incompatible geometry, and
+  requests interrupted by recentering. Solid peers remain pinned to `2.0.4`.
+
 ## [8.3.0] - Controlled graph selection
 
 - Pass `selectedNodeId` to highlight a node without changing the graph viewport.
