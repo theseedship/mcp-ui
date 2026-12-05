@@ -52,7 +52,8 @@
       "source-map-js": "^1.2.2",
       "@babel/core": "^7.29.6",
       "ws": "^8.21.0",
-      "fflate": "^0.8.3"
+      "fflate": "^0.8.3",
+      "cross-spawn": "^7.1.0"
     }
   }
 }
