@@ -1,5 +1,20 @@
 # Security dependency notes
 
+## 2026-12-05 — DOMPurify 3.5.1 floor and cross-spawn 7.1 (Dependabot #110, #112, #113, #114)
+
+| Dependency | Previous | Updated | Scope and advisories |
+| --- | --- | --- | --- |
+| DOMPurify | `^3.4.17` (lock 3.4.17) | `^3.5.1` (lock 3.5.1) | **Runtime dependency of `@seed-ship/mcp-ui-solid`.** [GHSA-hrxw-jjj6-2g2j](https://github.com/advisories/GHSA-hrxw-jjj6-2g2j) (high) and [GHSA-qm7q-q8h9-jg8q](https://github.com/advisories/GHSA-qm7q-q8h9-jg8q) (medium): `SAFE_FOR_TEMPLATES` bypasses on reparse. |
+| cross-spawn | 7.0.6 | 7.1.2 (override `^7.1.0`) | Development only, via ESLint 8. [GHSA-ghv9-86vm-4v8m](https://github.com/advisories/GHSA-ghv9-86vm-4v8m) (critical) and [GHSA-m6qr-m48x-3xhh](https://github.com/advisories/GHSA-m6qr-m48x-3xhh) (high): Windows-only command/argument injection. Not in any published package. |
+
+Exposure: the library's sanitizer profiles do not set `SAFE_FOR_TEMPLATES`,
+and it sanitizes strings only (no DOM-node input, `IN_PLACE`, hooks or
+`CUSTOM_ELEMENT_HANDLING`), so none of DOMPurify 3.5.0's behavior changes apply.
+A host that passes its own config with `SAFE_FOR_TEMPLATES` through the exported
+sanitizer was exposed. The new floor reaches hosts only through a published
+release; until then hosts can refresh their own lock to DOMPurify >=3.5.0,
+which the previous `^3.4.17` range already allows.
+
 ## 2026-11-27 — minimatch 11 for lint tooling (Dependabot alert #108)
 
 [GHSA-g3hv-75wg-m249](https://github.com/advisories/GHSA-g3hv-75wg-m249)

@@ -1,6 +1,6 @@
 {
   "name": "@seed-ship/mcp-ui-solid",
-  "version": "8.4.0",
+  "version": "8.4.1",
   "description": "SolidJS components for rendering MCP-generated UI resources",
   "type": "module",
   "files": [
@@ -298,7 +298,7 @@
   "dependencies": {
     "@seed-ship/mcp-ui-spec": "workspace:^6.0.0",
     "@types/dompurify": "^3.0.5",
-    "dompurify": "^3.4.17",
+    "dompurify": "^3.5.1",
     "marked": "^16.3.0",
     "zod": "4.6.6"
   },
