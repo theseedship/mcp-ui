@@ -60,7 +60,13 @@ export const CodeBlockRenderer: Component<CodeBlockRendererProps> = (props) => {
     })
 
     const params = () => props.params || (props.component?.params as CodeComponentParams)
-    const isExpanded = useExpanded()
+    // This renderer renders its own `<ExpandableWrapper>` below, so the wrapper's
+    // context provider sits UNDER us: `useExpanded()` here only sees an OUTER
+    // wrapper. The own wrapper reports its state through `onExpandedChange`
+    // (see ExpandableWrapperProps.onExpandedChange); an outer one still counts.
+    const outerExpanded = useExpanded()
+    const [selfExpanded, setSelfExpanded] = createSignal(false)
+    const isExpanded = () => selfExpanded() || outerExpanded()
     const [searchQuery, setSearchQuery] = createSignal('')
 
     // v6.2.0 — search highlight: re-wraps `<mark>` around matches in the
@@ -217,7 +223,7 @@ export const CodeBlockRenderer: Component<CodeBlockRendererProps> = (props) => {
     }
 
     return (
-        <ExpandableWrapper title={params()?.filename || params()?.language || strings.codeTitle} copyData={params()?.code} copyLabel={strings.codeCopy} toolbarVariant={props.toolbarVariant}>
+        <ExpandableWrapper title={params()?.filename || params()?.language || strings.codeTitle} copyData={params()?.code} copyLabel={strings.codeCopy} toolbarVariant={props.toolbarVariant} onExpandedChange={setSelfExpanded}>
         <div class={`w-full bg-gray-50 dark:bg-gray-900 rounded-lg border border-gray-200 dark:border-gray-700 overflow-hidden text-sm flex flex-col ${isExpanded() ? 'flex-1 min-h-0' : ''}`}>
             {/* Header */}
             <div class="flex items-center justify-between px-4 py-2 bg-gray-100 dark:bg-gray-800 border-b border-gray-200 dark:border-gray-700 shrink-0">

@@ -294,7 +294,13 @@ export const MapRenderer: Component<MapRendererProps> = (props) => {
   // keep the base map but surface a visible notice (audit P1.3) instead of a
   // silent console.warn that leaves the user with an unexplained empty layer.
   const [pmtilesError, setPmtilesError] = createSignal<string | null>(null);
-  const isExpanded = useExpanded();
+  // This renderer renders its own `<ExpandableWrapper>` below, so the wrapper's
+  // context provider sits UNDER us: `useExpanded()` here only sees an OUTER
+  // wrapper. The own wrapper reports its state through `onExpandedChange`
+  // (see ExpandableWrapperProps.onExpandedChange); an outer one still counts.
+  const outerExpanded = useExpanded();
+  const [selfExpanded, setSelfExpanded] = createSignal(false);
+  const isExpanded = () => selfExpanded() || outerExpanded();
   const telemetry = useTelemetry();
   // Host-level trust for raw HTML in marker/popup content (audit P1.2).
   // Default false → tooltip/popup escaped, GeoJSON `popup.template` ignored.
@@ -605,6 +611,7 @@ export const MapRenderer: Component<MapRendererProps> = (props) => {
       copyData={mapToGeoJSON(params())}
       copyLabel={strings.mapCopy}
       toolbarVariant={props.toolbarVariant}
+      onExpandedChange={setSelfExpanded}
     >
       <div
         class={`w-full bg-white dark:bg-gray-800 rounded-lg shadow-sm border border-gray-200 dark:border-gray-700 overflow-hidden ${params()?.className || ''} ${

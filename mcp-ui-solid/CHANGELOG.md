@@ -5,6 +5,19 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [8.4.2] - Fullscreen layout for self-wrapped renderers
+
+- Fix `MapRenderer` staying at its inline size inside the fullscreen panel
+  (left-aligned, cut on the right, 400 px high). It rendered its own
+  `<ExpandableWrapper>` but read `useExpanded()` above that wrapper, so the
+  expanded layout and Leaflet's `invalidateSize()` never fired. It now takes
+  the wrapper's state from `onExpandedChange` and re-measures on expand and
+  on collapse.
+- Same fix for `CodeBlockRenderer`, `VideoRenderer`, `ImageGalleryRenderer`
+  and `CarouselRenderer`, which never switched to their fill-the-panel layout
+  in fullscreen. An outer `ExpandableWrapper` still counts. No API, peer or
+  dependency change; Solid peers remain pinned to `2.0.4`.
+
 ## [8.4.1] - DOMPurify security floor
 
 - Require `dompurify` `^3.5.1` (was `^3.4.17`) for GHSA-hrxw-jjj6-2g2j and

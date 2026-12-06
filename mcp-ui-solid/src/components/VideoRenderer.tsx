@@ -5,7 +5,7 @@
  * Supports YouTube, Vimeo, and direct video files
  */
 
-import { Component, createMemo, Show } from 'solid-js'
+import { Component, createMemo, createSignal, Show } from 'solid-js'
 import type { UIComponent, VideoComponentParams } from '../types'
 import { ExpandableWrapper, useExpanded } from './ExpandableWrapper'
 import { useMCPUIStrings } from '../context/MCPUIStringsContext'
@@ -81,7 +81,13 @@ export const VideoRenderer: Component<VideoRendererProps> = (props) => {
   const strings = useMCPUIStrings()
   const config = useMCPUIConfig()
   const params = () => props.params || (props.component?.params as VideoComponentParams)
-  const isExpanded = useExpanded()
+  // This renderer renders its own `<ExpandableWrapper>` below, so the wrapper's
+  // context provider sits UNDER us: `useExpanded()` here only sees an OUTER
+  // wrapper. The own wrapper reports its state through `onExpandedChange`
+  // (see ExpandableWrapperProps.onExpandedChange); an outer one still counts.
+  const outerExpanded = useExpanded()
+  const [selfExpanded, setSelfExpanded] = createSignal(false)
+  const isExpanded = () => selfExpanded() || outerExpanded()
 
   const videoInfo = createMemo(() => parseVideoUrl(params()?.url || ''))
 
@@ -145,6 +151,7 @@ export const VideoRenderer: Component<VideoRendererProps> = (props) => {
       copyData={params()?.url || ''}
       copyLabel={strings.videoCopy}
       toolbarVariant={props.toolbarVariant}
+      onExpandedChange={setSelfExpanded}
     >
     <div class={`w-full bg-white dark:bg-gray-800 rounded-lg shadow-sm border border-gray-200 dark:border-gray-700 overflow-hidden ${
       isExpanded() ? 'flex-1 min-h-0 flex flex-col' : ''

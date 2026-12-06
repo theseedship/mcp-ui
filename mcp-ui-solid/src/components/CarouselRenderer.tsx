@@ -20,7 +20,13 @@ export const CarouselRenderer: Component<CarouselRendererProps> = (props) => {
     let scrollContainer: HTMLDivElement | undefined
     const [canScrollLeft, setCanScrollLeft] = createSignal(false)
     const [canScrollRight, setCanScrollRight] = createSignal(true)
-    const isExpanded = useExpanded()
+    // This renderer renders its own `<ExpandableWrapper>` below, so the wrapper's
+    // context provider sits UNDER us: `useExpanded()` here only sees an OUTER
+    // wrapper. The own wrapper reports its state through `onExpandedChange`
+    // (see ExpandableWrapperProps.onExpandedChange); an outer one still counts.
+    const outerExpanded = useExpanded()
+    const [selfExpanded, setSelfExpanded] = createSignal(false)
+    const isExpanded = () => selfExpanded() || outerExpanded()
 
     // Use render context to avoid circular dependency
     const { renderComponent } = useRenderContext()
@@ -48,6 +54,7 @@ export const CarouselRenderer: Component<CarouselRendererProps> = (props) => {
             copyData={JSON.stringify(props.items, null, 2)}
             copyLabel={strings.carouselCopy}
             toolbarVariant={props.toolbarVariant}
+            onExpandedChange={setSelfExpanded}
         >
         <div class={`relative group ${isExpanded() ? 'flex-1 min-h-0 flex flex-col' : ''}`}>
             {/* Navigation Buttons */}
