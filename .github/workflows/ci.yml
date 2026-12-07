@@ -98,6 +98,11 @@ jobs:
           MCP_THEME_BROWSER_DEPS: ${{ runner.temp }}/mcp-ui-theme-tools/node_modules
         run: node mcp-ui-solid/tests/theme/browser.mjs --host
 
+      - name: Measure the expanded (fullscreen) layout in Chromium
+        env:
+          MCP_THEME_BROWSER_DEPS: ${{ runner.temp }}/mcp-ui-theme-tools/node_modules
+        run: node mcp-ui-solid/tests/expand-layout/browser.mjs
+
       - name: Pack the exact Solid package for qualification
         id: solid-tarball
         working-directory: mcp-ui-solid
