@@ -72,6 +72,7 @@ try {
   await page.locator('#map .leaflet-container').waitFor()
   await page.locator('#chart canvas').first().waitFor()
   await page.locator('#graph canvas').first().waitFor()
+  await page.locator('#carousel').getByText('Carousel slide').first().waitFor()
 
   const measure = (id, fillSelector) => page.evaluate(({ id, fillSelector }) => {
     const box = element => { const r = element.getBoundingClientRect(); return { top: r.top, bottom: r.bottom, left: r.left, right: r.right, height: r.height, width: r.width } }

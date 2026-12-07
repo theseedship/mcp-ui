@@ -3,7 +3,6 @@ import { UIResourceRenderer } from 'expand-source/components/UIResourceRenderer'
 import { CodeBlockRenderer } from 'expand-source/components/CodeBlockRenderer'
 import { VideoRenderer } from 'expand-source/components/VideoRenderer'
 import { ImageGalleryRenderer } from 'expand-source/components/ImageGalleryRenderer'
-import { CarouselRenderer } from 'expand-source/components/CarouselRenderer'
 import type { UIComponent } from 'expand-source/types'
 import './fixture.css'
 
@@ -23,7 +22,8 @@ function Fixture() {
     <section id="code"><CodeBlockRenderer params={{ code: 'const a = 1', language: 'ts' }} /></section>
     <section id="video"><VideoRenderer params={{ url: 'https://vimeo.com/123456789', title: 'Clip' }} /></section>
     <section id="gallery"><ImageGalleryRenderer params={{ images: [{ url: pixel, alt: 'A' }, { url: pixel, alt: 'B' }] }} /></section>
-    <section id="carousel"><CarouselRenderer items={[component('carousel-text', 'text', { content: 'Slide' })]} /></section>
+    {/* Through UIResourceRenderer: it provides the RenderProvider the carousel needs to render its slides. */}
+    <section id="carousel"><UIResourceRenderer content={component('carousel', 'carousel', { items: [component('carousel-text', 'text', { content: 'Carousel slide' })] })} /></section>
   </main>
 }
 render(() => <Fixture />, document.getElementById('app')!)
