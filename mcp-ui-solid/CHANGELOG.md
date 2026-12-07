@@ -5,6 +5,24 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [8.4.3] - Expanded content fills the fullscreen panel
+
+- Fix the map collapsing to its borders in fullscreen since `8.4.2`, and the
+  other fill-aware renderers staying at their natural height in the panel.
+  `ExpandableWrapper` moved its content box into the panel's flex column, but
+  that box was a plain block, so the renderers' `flex-1 min-h-0` had no flex
+  parent and the map's `height: 100%` resolved to nothing. While expanded the
+  box is now a flex column that grows to the panel (`flex: 1 0 auto`, inline
+  style, independent of the host's Tailwind scan); content taller than the
+  panel still scrolls in it. Collapsing removes the style.
+- Measured in Chromium (1280x800, 679 px panel): map 2 px before, 679 px
+  after; chart 217 to 679 px; video 47 to 679 px; short table, code block,
+  gallery and carousel now fill the panel. `GraphRenderer` keeps its inline
+  height in fullscreen (unchanged, see `8.4.2`).
+- New `tests/expand-layout/browser.mjs` mounts the renderers in Chromium and
+  measures the expanded layout; CI runs it next to the theme check. No API,
+  peer or dependency change; Solid peers remain pinned to `2.0.4`.
+
 ## [8.4.2] - Fullscreen layout for self-wrapped renderers
 
 - Fix `MapRenderer` staying at its inline size inside the fullscreen panel

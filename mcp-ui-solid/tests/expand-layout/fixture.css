@@ -1,0 +1,7 @@
+@import 'tailwindcss';
+@import 'expand-source/styles/index.css';
+/* SOURCE_ROOT is replaced by the runner, so Tailwind scans the source under test. */
+@source 'SOURCE_ROOT';
+body { margin: 0; font-family: sans-serif; }
+main { padding: 24px; max-width: 900px; }
+section { margin-bottom: 24px; }
