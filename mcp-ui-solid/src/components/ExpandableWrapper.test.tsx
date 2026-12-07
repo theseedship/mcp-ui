@@ -187,6 +187,29 @@ describe('ExpandableWrapper', () => {
     expect(contentArea!.classList.contains('overflow-auto')).toBe(true)
   })
 
+  it('makes the reparented content box a growing flex column only while expanded (v8.4.3)', () => {
+    // jsdom has no layout: tests/expand-layout/browser.mjs measures the result in Chromium.
+    const { getByLabelText, getByRole, getByText } = render(() => (
+      <ExpandableWrapper title="Fill">
+        <div>Filled content</div>
+      </ExpandableWrapper>
+    ))
+    const content = getByText('Filled content').parentElement as HTMLElement
+    expect(content.getAttribute('style')).toBeNull()
+
+    flush(() => fireEvent.click(getByLabelText('Expand')))
+    expect(getByRole('dialog').contains(content)).toBe(true)
+    expect(content.style.display).toBe('flex')
+    expect(content.style.flexDirection).toBe('column')
+    expect(content.style.flexGrow).toBe('1')
+    expect(content.style.flexShrink).toBe('0')
+    expect(content.style.flexBasis).toBe('auto')
+
+    flush(() => fireEvent.keyDown(document, { key: 'Escape' }))
+    expect(content.closest('[role="dialog"]')).toBeNull()
+    expect(content.getAttribute('style')).toBeNull()
+  })
+
   it('closes modal on backdrop click', async () => {
     const { getByLabelText, getByRole, queryByRole } = render(() => (
       <ExpandableWrapper title="Test">

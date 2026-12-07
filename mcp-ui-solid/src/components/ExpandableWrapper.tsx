@@ -169,7 +169,16 @@ export const ExpandableWrapper: Component<ExpandableWrapperProps> = (props) => {
     <div class="mcp-ui-root relative group">
       {/* Inline slot — content lives here when not expanded */}
       <div ref={inlineSlotRef}>
-        <div ref={contentRef}>
+        {/* Expanded, this box sits in the modal slot's flex column and must be
+            a flex column itself, or the children's `flex-1 min-h-0` has no
+            flex parent and a `height: 100%` child (the map) collapses to its
+            borders. `1 0 auto`: fill the slot, never shrink below the content,
+            so taller content still scrolls in the slot. Inline style, so it
+            does not depend on the host's Tailwind scan. Inline: no style. */}
+        <div
+          ref={contentRef}
+          style={isExpanded() ? { display: 'flex', 'flex-direction': 'column', flex: '1 0 auto' } : undefined}
+        >
           <ExpandedContext value={isExpanded}>
             {props.children}
           </ExpandedContext>
@@ -268,7 +277,9 @@ export const ExpandableWrapper: Component<ExpandableWrapperProps> = (props) => {
                   `flex-1 min-h-0` to fill the modal vertically (chart,
                   table, map, graph). Unaware children keep working
                   thanks to `overflow-auto` (their natural height
-                  scrolls if it overflows the slot). */}
+                  scrolls if it overflows the slot). v8.4.3 : the
+                  reparented content box is a flex column too, so that
+                  contract reaches the children. */}
               <div class="flex-1 min-h-0 overflow-auto p-4 flex flex-col" ref={modalSlotRef} />
             </div>
           </div>
