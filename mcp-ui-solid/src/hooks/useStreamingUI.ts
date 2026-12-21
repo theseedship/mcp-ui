@@ -540,7 +540,7 @@ export function useStreamingUI(options: UseStreamingUIOptions) {
    */
   onCleanup(() => {
     disposed = true
-    stopStreaming()
+    cancelConnection()
   })
 
   // Auto-start streaming

@@ -500,9 +500,13 @@ export function createPanZoom(options: PanZoomOptions = {}): PanZoomController {
     }
   }
 
-  const endGesture = () => {
+  const releaseGesture = () => {
     releaseCapture()
     gesture = null
+  }
+
+  const endGesture = () => {
+    releaseGesture()
     setIsPanning(false)
   }
 
@@ -737,7 +741,11 @@ export function createPanZoom(options: PanZoomOptions = {}): PanZoomController {
   // taken mid-drag and the gesture state behind it, so that is what cleanup
   // gives back. It only covers a disposed OWNER, though: a surface that
   // unmounts under a still-living controller is the caller's `cancelGesture`.
-  onCleanup(cancelGesture)
+  onCleanup(() => {
+    releaseGesture()
+    pinch = null
+    contacts.clear()
+  })
 
   const cursor = (): PanZoomCursor => (isPanning() ? 'grabbing' : isZoomed() ? 'grab' : 'auto')
 
