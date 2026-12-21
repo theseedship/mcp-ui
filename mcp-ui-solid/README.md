@@ -2,7 +2,7 @@
 
 ## Stable v8 for Solid 2
 
-Stable `8.4.3` targets npm `latest` and requires **Solid 2.0.4**. The existing
+Stable `8.5.0` targets npm `latest` and requires **Solid 2.0.6**. The existing
 `solid2` dist-tag retains the preview. Solid 1 hosts can pin the historical
 `7.x` release. Peers are exact, so each Solid patch release needs a matching
 mcp-ui-solid release. Pick the row that matches your host:
@@ -19,14 +19,15 @@ mcp-ui-solid release. Pick the row that matches your host:
 | `8.4.0` | — | `2.0.4` | `2.0.4` |
 | `8.4.1` | — | `2.0.4` | `2.0.4` |
 | `8.4.2` | — | `2.0.4` | `2.0.4` |
-| `8.4.3` | `latest` | `2.0.4` | `2.0.4` |
+| `8.4.3` | — | `2.0.4` | `2.0.4` |
+| `8.5.0` | `latest` | `2.0.6` | `2.0.6` |
 <!-- solid-compat:end -->
 
-`8.0.0-solid2.2` was never published. `.4` cannot be paired with Solid 2.0.4
-(`@solidjs/web@2.0.4` peers `solid-js@^2.0.4` ). Use `8.4.3` for the stable package.
+`8.0.0-solid2.2` was never published. `.4` cannot be paired with Solid 2.0.6
+(`@solidjs/web@2.0.6` peers `solid-js@^2.0.6` ). Use `8.5.0` for the stable package.
 
 ```sh
-pnpm add @seed-ship/mcp-ui-solid@8.4.3 solid-js@2.0.4 @solidjs/web@2.0.4
+pnpm add @seed-ship/mcp-ui-solid@8.5.0 solid-js@2.0.6 @solidjs/web@2.0.6
 ```
 
 Node >=22.12.0. This is not a dual-runtime package: do not alias runtimes or mix
@@ -39,7 +40,8 @@ Imperative store/controller methods commit before returning; ordinary reactive
 writes follow Solid 2 staged scheduling.
 
 Handoffs and guides:
-[current qualification (2.0.4)](./docs/SOLID2-STABLE-QUALIFICATION-2026-11-27.md),
+[2.0.6 qualification](./tests/solid2/README.md),
+[2.0.4 qualification](./docs/SOLID2-STABLE-QUALIFICATION-2026-11-27.md),
 [2.0.0 qualification](./docs/SOLID2-STABLE-QUALIFICATION-2026-11-18.md),
 [RC.21](./docs/SOLID2-RC21-QUALIFICATION-2026-11-10.md),
 [KaTeX](./docs/KATEX-COMPATIBILITY-2026-11-09.md),
@@ -565,9 +567,9 @@ Everything rolled up from the 4.x series is documented in the previous section b
 ## Installation
 
 ```bash
-pnpm add @seed-ship/mcp-ui-solid@8.4.3 solid-js@2.0.4 @solidjs/web@2.0.4
+pnpm add @seed-ship/mcp-ui-solid@8.5.0 solid-js@2.0.6 @solidjs/web@2.0.6
 # or
-npm install @seed-ship/mcp-ui-solid@8.4.3 solid-js@2.0.4 @solidjs/web@2.0.4
+npm install @seed-ship/mcp-ui-solid@8.5.0 solid-js@2.0.6 @solidjs/web@2.0.6
 ```
 
 **Peer dependencies:** `solid-js` and `@solidjs/web`, pinned exactly per release for the 8.x Solid 2 line (see the compatibility matrix at the top of this file); Solid 1 hosts must pin the renderer to `7.0.0`, which peers `solid-js` ^1.9.0.

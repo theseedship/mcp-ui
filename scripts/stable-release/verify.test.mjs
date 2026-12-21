@@ -7,8 +7,8 @@ import { join } from 'node:path'
 import { validateReleaseContext, validateStableRelease } from './verify.mjs'
 
 const manifest = (name, version, extra = {}) => ({ name, version, ...extra })
-const solid = (version = '8.0.0', peer = '2.0.4', sections = {}) => manifest('@seed-ship/mcp-ui-solid', version, {
-  ...sections, peerDependencies: { 'solid-js': peer, '@solidjs/web': '2.0.4', ...sections.peerDependencies },
+const solid = (version = '8.0.0', peer = '2.0.6', sections = {}) => manifest('@seed-ship/mcp-ui-solid', version, {
+  ...sections, peerDependencies: { 'solid-js': peer, '@solidjs/web': '2.0.6', ...sections.peerDependencies },
 })
 const spec = version => manifest('@seed-ship/mcp-ui-spec', version)
 const cli = version => manifest('@seed-ship/mcp-ui-cli', version)
@@ -36,7 +36,7 @@ test('rejects stable Solid 7 and prerelease releases', () => {
 })
 
 test('requires the exact qualified Solid 2 runtime peers', () => {
-  for (const peer of ['^2.0.0', '^1.9.0 || ^2.0.0', '>=1.9.0 <3', '1.9.0', '2.0.5', '2.0.4-rc.1']) {
+  for (const peer of ['^2.0.0', '^1.9.0 || ^2.0.0', '>=1.9.0 <3', '1.9.0', '2.0.4', '2.0.5', '2.0.6-rc.1']) {
     assert.throws(() => validateStableRelease(release({ solid: solid('8.0.0', peer) })), /solid-js peer/)
   }
 })
@@ -50,13 +50,13 @@ test('rejects unqualified Solid runtime and compiler packages from every depende
     ['optionalDependencies', '@solidjs/vite-plugin'],
     ['dependencies', '@solidjs/babel-preset'],
   ]) {
-    const candidate = solid('8.0.0', '2.0.4', { [section]: { [name]: '^2.0.0' } })
+    const candidate = solid('8.0.0', '2.0.6', { [section]: { [name]: '^2.0.0' } })
     assert.throws(() => validateStableRelease(release({ solid: candidate })), /Solid runtime\/toolchain/)
   }
 })
 
 test('rejects npm aliases that smuggle a Solid 2 package under another dependency name', () => {
-  const candidate = solid('8.0.0', '2.0.4', { dependencies: { runtime: 'npm:solid-js@^2.0.0' } })
+  const candidate = solid('8.0.0', '2.0.6', { dependencies: { runtime: 'npm:solid-js@^2.0.0' } })
   assert.throws(() => validateStableRelease(release({ solid: candidate })), /Solid runtime\/toolchain/)
 })
 
@@ -66,7 +66,7 @@ test('rejects the real @solidjs/web package, direct or aliased, in every depende
       { '@solidjs/web': '2.0.0-rc.19' },
       { webRuntime: 'npm:@solidjs/web@2.0.0-rc.19' },
     ]) {
-      const candidate = solid('8.0.0', '2.0.4', { [section]: entry })
+      const candidate = solid('8.0.0', '2.0.6', { [section]: entry })
       assert.throws(() => validateStableRelease(release({ solid: candidate })),
         /Solid runtime\/toolchain|@solidjs\/web peer/, `${section}: ${Object.keys(entry)[0]}`)
     }

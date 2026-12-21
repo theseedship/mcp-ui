@@ -5,6 +5,14 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [8.5.0] - Solid 2.0.6 compatibility
+
+- Install this renderer with Solid and Web 2.0.6. Hosts on 2.0.4 should pin
+  the renderer to 8.4.3. The compiler and Babel plugin used here are 2.0.5.
+- Release pointer capture, streaming connections and form timers on disposal
+  without writing signals during cleanup. Explicit cancellation still updates
+  the mounted controls.
+
 ## [8.4.3] - Expanded content fills the fullscreen panel
 
 - Fix the map collapsing to its borders in fullscreen since `8.4.2`, and the

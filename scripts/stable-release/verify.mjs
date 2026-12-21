@@ -9,12 +9,12 @@ const SOLID_PACKAGE = '@seed-ship/mcp-ui-solid'
 const SPEC_PACKAGE = '@seed-ship/mcp-ui-spec'
 const CLI_PACKAGE = '@seed-ship/mcp-ui-cli'
 const STABLE_MAJOR = 8
-const SOLID_RUNTIME = { 'solid-js': '2.0.4', '@solidjs/web': '2.0.4' }
+const SOLID_RUNTIME = { 'solid-js': '2.0.6', '@solidjs/web': '2.0.6' }
 const SOLID_DEV = {
   ...SOLID_RUNTIME,
-  '@solidjs/signals': '2.0.4',
-  '@solidjs/compiler': '2.0.3',
-  '@solidjs/babel-plugin': '2.0.3',
+  '@solidjs/signals': '2.0.6',
+  '@solidjs/compiler': '2.0.5',
+  '@solidjs/babel-plugin': '2.0.5',
   '@solidjs/vite-plugin': '3.0.1',
   '@solidjs/testing-library': '1.0.0-rc.2',
 }
