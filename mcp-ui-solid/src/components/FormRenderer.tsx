@@ -85,11 +85,15 @@ export const FormRenderer: Component<FormRendererProps> = (props) => {
   let countdownTimer: ReturnType<typeof setInterval> | null = null
   const [userInteracted, setUserInteracted] = createSignal(false)
 
-  const cancelCountdown = () => {
+  const clearCountdownTimer = () => {
     if (countdownTimer) {
       clearInterval(countdownTimer)
       countdownTimer = null
     }
+  }
+
+  const cancelCountdown = () => {
+    clearCountdownTimer()
     setCountdown(null)
   }
 
@@ -100,7 +104,7 @@ export const FormRenderer: Component<FormRendererProps> = (props) => {
     }
   }
 
-  onCleanup(() => cancelCountdown())
+  onCleanup(clearCountdownTimer)
 
   /**
    * Check if all required fields have prefill values

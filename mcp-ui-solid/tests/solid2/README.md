@@ -1,10 +1,10 @@
 # Solid 2 clean-tarball qualification
 
-The stable Solid 2.0.4 candidate is `8.4.3` for the npm `latest`
+The stable Solid 2.0.6 candidate is `8.5.0` for the npm `latest`
 channel. Solid 1 consumers can pin `7.0.0`. The version string alone is
 not qualification or release proof: qualify the exact source HEAD and archive.
 Published `.3` requires RC.21 and `.4` requires exactly 2.0.0; neither can
-qualify 2.0.4. The `.3` incompatibility with a stable host remains an explicit
+qualify 2.0.6. The `.3` incompatibility with a stable host remains an explicit
 negative regression. `readme-compat.node-test.mjs` keeps the README matrix and
 install line aligned with `package.json`.
 Deposium host migration remains in progress; installation needs app-team approval.
@@ -44,7 +44,7 @@ Run after the library has been built and the maintainer supplies its tarball:
 
 ```sh
 node mcp-ui-solid/tests/solid2/run.mjs prepare \
-  --tarball /absolute/artifacts/seed-ship-mcp-ui-solid-8.4.3.tgz \
+  --tarball /absolute/artifacts/seed-ship-mcp-ui-solid-8.5.0.tgz \
   --spec-tarball /absolute/artifacts/seed-ship-mcp-ui-spec-6.0.0.tgz \
   --consumer /home/nico/worktrees/mcp-ui-solid2-consumer-full \
   --profile full
@@ -65,7 +65,7 @@ pnpm install --ignore-scripts
 The generated `.npmrc` disables automatic peer installation. Full profile lists
 every browser engine explicitly at the exact locally inspected versions, including
 KaTeX `0.18.4` and TanStack virtual-core `3.13.18`. It pins Solid/web/signals/compiler/
-`2.0.4` (compiler and Babel plugin `2.0.3`), scoped Vite plugin `3.0.1`, Vite `8.3.5`, explicit
+`2.0.6` (compiler and Babel plugin `2.0.5`), scoped Vite plugin `3.0.1`, Vite `8.3.5`, explicit
 Babel core `7.29.6`, and Node types `22.19.11`.
 The runner rejects package realpaths outside its own consumer. pnpm's internal
 consumer-local symlinks are normal; linking to the MCPUI source checkout is not.

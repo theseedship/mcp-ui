@@ -5,7 +5,7 @@ to npm staging. **A green workflow does not mean a version is public.** A
 maintainer must approve each uploaded package on npmjs.com with 2FA.
 
 This page describes the **stable** channel. The stable renderer is
-`@seed-ship/mcp-ui-solid@8.0.0`, which requires Solid 2.0.4. Staging targets
+`@seed-ship/mcp-ui-solid@8.5.0`, which requires Solid 2.0.6. Staging targets
 `latest` and approval promotes it. Use the separately reviewed
 [preview workflow](./SOLID2_PREVIEW_RELEASE.md) for prereleases under `solid2`.
 Solid 1 hosts can pin the previously published `7.0.0`.

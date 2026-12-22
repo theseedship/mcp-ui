@@ -615,12 +615,16 @@ const EmbeddedFormSection: Component<{
   let countdownTimer: ReturnType<typeof setInterval> | null = null
   const [userInteracted, setUserInteracted] = createSignal(false)
 
-  const cancelCountdown = () => {
+  const clearCountdownTimer = () => {
     if (countdownTimer) { clearInterval(countdownTimer); countdownTimer = null }
+  }
+
+  const cancelCountdown = () => {
+    clearCountdownTimer()
     setCountdown(null)
   }
 
-  onCleanup(() => cancelCountdown())
+  onCleanup(clearCountdownTimer)
 
   createEffect(() => ({ delay: config().autoSubmitDelay, interacted: userInteracted(),
     fields: deep(config().fields), sectionId: props.sectionId }), ({ delay, interacted, fields, sectionId }) => {
