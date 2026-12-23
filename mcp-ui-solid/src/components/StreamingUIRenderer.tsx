@@ -44,6 +44,7 @@ import {
 import type { UIComponent, RendererError } from '../types'
 import { UIResourceRenderer, type ValidationErrorMode } from './UIResourceRenderer'
 import { useMCPUIStrings } from '../context/MCPUIStringsContext'
+import { gridInteger, gridItemStyle } from '../utils/grid-style'
 
 export interface StreamingUIRendererProps extends UseStreamingUIOptions {
   class?: string
@@ -206,10 +207,10 @@ export function StreamingUIRenderer(props: StreamingUIRendererProps) {
             return (
               <div
                 class={`
-                  col-span-${component.position.colSpan}
+                  col-span-${gridInteger(component.position?.colSpan) ?? 12}
                   ${animatingComponents().has(component.id) ? 'animate-fade-in-up' : ''}
                 `}
-                style={`grid-column-start: ${component.position.colStart}; grid-column-end: ${component.position.colStart + component.position.colSpan}`}
+                style={gridItemStyle(component.position, false)}
               >
                 <UIResourceRenderer
                   content={asFullWidth(component)}

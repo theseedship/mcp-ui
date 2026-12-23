@@ -130,6 +130,14 @@ export const SANITIZE_PROFILES = {
     FORBID_TAGS: ['style', 'form', 'input', 'textarea', 'select', 'button', 'iframe', 'object', 'embed'],
     FORBID_ATTR: ['style', 'formaction', 'form'],
   },
+
+  /** Map attribution line: credit text and its links, nothing else. */
+  mapAttribution: {
+    ALLOWED_TAGS: ['a'],
+    ALLOWED_ATTR: ['href', 'title', 'target', 'rel'],
+    ALLOW_DATA_ATTR: false,
+    ALLOW_ARIA_ATTR: false,
+  },
 } satisfies Record<string, SanitizeConfig>
 
 /**
@@ -149,10 +157,15 @@ export function canSanitizeHtml(): boolean {
  *
  * @param html   Untrusted markup (LLM output, tool payload, user input).
  * @param config A `SANITIZE_PROFILES` entry, or an ad-hoc DOMPurify config.
+ *               Defaults to the locked-down `resource` profile: DOMPurify's own
+ *               defaults keep `<style>` and `style=`, which reach the whole page.
  * @returns Sanitized markup on the client; escaped plain text on the server
  *          or whenever DOMPurify cannot run.
  */
-export function sanitizeHtml(html: string, config?: SanitizeConfig): string {
+export function sanitizeHtml(
+  html: string,
+  config: SanitizeConfig = SANITIZE_PROFILES.resource
+): string {
   if (html === null || html === undefined) return ''
   const input = typeof html === 'string' ? html : String(html)
 
@@ -162,5 +175,5 @@ export function sanitizeHtml(html: string, config?: SanitizeConfig): string {
     return escapeHtml(input)
   }
 
-  return DOMPurify.sanitize(input, config ?? {}) as unknown as string
+  return DOMPurify.sanitize(input, config) as unknown as string
 }

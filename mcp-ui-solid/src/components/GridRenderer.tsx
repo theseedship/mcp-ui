@@ -5,10 +5,11 @@
  */
 
 import { Component, For, createMemo } from 'solid-js'
-import type { UIComponent, GridPosition } from '../types'
+import type { UIComponent } from '../types'
 import { useRenderContext } from './RenderContext'
 import { createResponsiveGrid } from '../hooks/createResponsiveGrid'
 import { useMCPUIStrings } from '../context/MCPUIStringsContext'
+import { gridContainerStyle, gridItemStyle } from '../utils/grid-style'
 
 /**
  * Parameters for GridRenderer component
@@ -54,37 +55,6 @@ export interface GridRendererProps {
 }
 
 /**
- * Convert grid position to CSS style string
- */
-function getGridItemStyle(position: GridPosition | undefined, _areas?: string[][]): string {
-  // Default to full width if no position specified
-  if (!position) {
-    return 'grid-column: 1 / -1; grid-row: auto'
-  }
-
-  const { colStart, colSpan, rowStart, rowSpan = 1 } = position
-
-  // If using named areas and component has area name, use grid-area
-  // Otherwise use explicit grid-column/grid-row
-  let style = `grid-column: ${colStart} / span ${colSpan}`
-
-  if (rowStart) {
-    style += `; grid-row: ${rowStart} / span ${rowSpan}`
-  } else {
-    style += '; grid-row: auto'
-  }
-
-  return style
-}
-
-/**
- * Build CSS grid-template-areas string from areas array
- */
-function buildGridTemplateAreas(areas: string[][]): string {
-  return areas.map((row) => `"${row.join(' ')}"`).join(' ')
-}
-
-/**
  * GridRenderer Component
  * Renders a CSS Grid container with nested UIComponents
  */
@@ -121,21 +91,7 @@ export const GridRenderer: Component<GridRendererProps> = (props) => {
     return strings.gridRegion
   })
 
-  // Build grid container style
-  const gridContainerStyle = createMemo(() => {
-    const p = params()
-    let style = `display: grid; grid-template-columns: repeat(${responsiveGrid.stacked() ? 1 : p.columns}, minmax(0, 1fr)); gap: ${p.gap}`
-
-    if (p.minRowHeight) {
-      style += `; grid-auto-rows: minmax(${p.minRowHeight}, auto)`
-    }
-
-    if (!responsiveGrid.stacked() && p.areas && p.areas.length > 0) {
-      style += `; grid-template-areas: ${buildGridTemplateAreas(p.areas)}`
-    }
-
-    return style
-  })
+  const containerStyle = createMemo(() => gridContainerStyle(params(), responsiveGrid.stacked()))
 
   return (
     <div
@@ -145,11 +101,11 @@ export const GridRenderer: Component<GridRendererProps> = (props) => {
       role="group"
       aria-label={gridLabel()}
     >
-      <div ref={responsiveGrid.ref} class="p-4 h-full" style={gridContainerStyle()} data-mcp-ui-grid data-mcp-ui-stacked={responsiveGrid.stacked() ? 'true' : 'false'}>
+      <div ref={responsiveGrid.ref} class="p-4 h-full" style={containerStyle()} data-mcp-ui-grid data-mcp-ui-stacked={responsiveGrid.stacked() ? 'true' : 'false'}>
         <For each={params().children}>
           {(child) => (
             <div
-              style={responsiveGrid.stacked() ? 'grid-column: 1 / -1; grid-row: auto' : getGridItemStyle(child.position, params().areas)}
+              style={gridItemStyle(child.position, responsiveGrid.stacked())}
               class="min-w-0 h-full"
             >
               {/* Use RenderContext for recursive rendering (avoids circular dependency) */}

@@ -25,6 +25,7 @@ import { createSignal, onCleanup, onSettled, flush, untrack } from 'solid-js'
 import type { UIComponent } from '../types'
 import { createLogger } from '../utils/logger'
 import { formatMCPUIString } from '../utils/format-string'
+import { createSSEParser, type SSEMessage } from '../utils/sse-parser'
 
 const logger = createLogger('useStreamingUI')
 
@@ -138,11 +139,11 @@ export interface StreamError {
 }
 
 interface ComponentBuffer {
-  [sequenceId: number]: {
-    component: UIComponent
-    position: { colStart: number; colSpan: number; rowStart?: number; rowSpan?: number }
-  }
+  [sequenceId: number]: UIComponent
 }
+
+/** Used when neither the component nor its event carries a position. */
+const FULL_WIDTH_POSITION = { colStart: 1, colSpan: 12 }
 
 // ============================================================================
 // SSE Event Types (must match server)
@@ -217,17 +218,32 @@ export function useStreamingUI(options: UseStreamingUIOptions) {
 
   /**
    * Flush components from buffer in sequence order
+   *
+   * A gap holds back what follows it, since the missing component may still
+   * arrive. Once the stream is over it cannot: `all` releases the rest.
    */
-  const flushBuffer = () => {
+  const flushBuffer = (all = false) => {
     const flushed: UIComponent[] = []
 
     while (componentBuffer[nextSequenceId]) {
-      const { component } = componentBuffer[nextSequenceId]
-      flushed.push(component)
+      flushed.push(componentBuffer[nextSequenceId])
       delete componentBuffer[nextSequenceId]
       nextSequenceId++
     }
 
+    if (all) {
+      // Integer keys iterate in ascending order.
+      for (const [sequenceId, component] of Object.entries(componentBuffer)) {
+        flushed.push(component)
+        nextSequenceId = Number(sequenceId) + 1
+      }
+      componentBuffer = {}
+    }
+
+    appendComponents(flushed)
+  }
+
+  const appendComponents = (flushed: UIComponent[]) => {
     if (flushed.length > 0) {
       setComponents((prev) => [...prev, ...flushed])
 
@@ -279,19 +295,22 @@ export function useStreamingUI(options: UseStreamingUIOptions) {
       sequenceId: data.sequenceId,
     })
 
-    // Add to buffer
-    componentBuffer[data.sequenceId] = {
-      component: data.component,
-      position: data.position,
-    }
+    const component: UIComponent = data.component.position
+      ? data.component
+      : { ...data.component, position: data.position ?? FULL_WIDTH_POSITION }
 
-    // Flush buffer in sequence
-    flushBuffer()
+    if (!Number.isInteger(data.sequenceId)) {
+      // Nothing to order it by: show it as it comes.
+      appendComponents([component])
+    } else if (data.sequenceId >= nextSequenceId) {
+      componentBuffer[data.sequenceId] = component
+      flushBuffer()
+    }
 
     // Notify callback
     if (options.onComponentReceived) {
       flush() // Public callbacks may synchronously inspect the hook's state.
-      options.onComponentReceived(data.component)
+      options.onComponentReceived(component)
     }
   }
 
@@ -310,7 +329,7 @@ export function useStreamingUI(options: UseStreamingUIOptions) {
     })
 
     // Flush any remaining buffered components
-    flushBuffer()
+    flushBuffer(true)
 
     setProgress((prev) => ({
       ...prev,
@@ -365,11 +384,11 @@ export function useStreamingUI(options: UseStreamingUIOptions) {
    */
   // An SSE chunk can contain several events. Commit each event's public state
   // before its callbacks inspect it or the next event is handled.
-  const parseSSEEvent = (event: MessageEvent, eventType: SSEEventType) => flush(() => {
+  const parseSSEEvent = ({ data: json, event: eventType }: SSEMessage) => flush(() => {
     try {
-      const data = JSON.parse(event.data)
+      const data = JSON.parse(json)
 
-      switch (eventType) {
+      switch (eventType as SSEEventType) {
         case 'status':
           handleStatusEvent(data as StatusEvent)
           break
@@ -458,8 +477,9 @@ export function useStreamingUI(options: UseStreamingUIOptions) {
       .then(async (response) => {
         if (disposed || generation !== currentGeneration || controller.signal.aborted) return
         if (!response.ok) {
-          const errorData = await response.json()
-          throw new Error(errorData.message || msg('requestFailed'))
+          // A proxy or gateway answers with HTML or nothing at all.
+          const errorData = await response.json().catch(() => null)
+          throw new Error(errorData?.message || msg('requestFailed'))
         }
 
         if (!response.body) {
@@ -469,44 +489,39 @@ export function useStreamingUI(options: UseStreamingUIOptions) {
         const reader = response.body.getReader()
         activeReader = reader
         const decoder = new TextDecoder()
+        const isCurrent = () =>
+          !disposed && generation === currentGeneration && !controller.signal.aborted
+        const parser = createSSEParser((message) => {
+          // A callback may stop or restart the stream between two events.
+          if (isCurrent()) parseSSEEvent(message)
+        })
 
-        let buffer = ''
-
-        // Read stream
-        const readChunk = async (): Promise<void> => {
+        for (;;) {
           const { done, value } = await reader.read()
-          if (disposed || generation !== currentGeneration || controller.signal.aborted) return
-
-          if (done) {
-            if (activeReader === reader) activeReader = null
-            logger.info('Stream ended')
-            return
-          }
-
-          buffer += decoder.decode(value, { stream: true })
-
-          // Process SSE messages
-          const lines = buffer.split('\n')
-          buffer = lines.pop() || '' // Keep incomplete line in buffer
-
-          let currentEvent: SSEEventType | null = null
-
-          for (const line of lines) {
-            if (disposed || generation !== currentGeneration || controller.signal.aborted) return
-            if (line.startsWith('event: ')) {
-              currentEvent = line.slice(7) as SSEEventType
-            } else if (line.startsWith('data: ') && currentEvent) {
-              const data = line.slice(6)
-              parseSSEEvent({ data } as MessageEvent, currentEvent)
-              currentEvent = null
-            }
-          }
-
-          // Continue reading
-          return readChunk()
+          if (!isCurrent()) return
+          if (done) break
+          parser.push(decoder.decode(value, { stream: true }))
+          if (!isCurrent()) return
         }
 
-        await readChunk()
+        if (activeReader === reader) activeReader = null
+        parser.push(decoder.decode())
+        parser.end()
+        logger.info('Stream ended')
+
+        // `complete` and `error` both end the streaming state. Without either,
+        // the connection was cut: keep what arrived and say so. Not retried on
+        // its own, because a retry clears the layout and runs the query again.
+        if (isCurrent() && isStreaming()) {
+          flush(() => {
+            flushBuffer(true)
+            handleErrorEvent({
+              error: msg('connectionFailed'),
+              message: msg('connectionFailed'),
+              recoverable: false,
+            })
+          })
+        }
       })
       .catch((err) => {
         // Cancellation and superseded streams never emit errors or reconnect.
