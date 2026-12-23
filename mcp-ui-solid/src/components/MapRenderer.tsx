@@ -17,6 +17,7 @@ import { ExpandableWrapper, useExpanded } from './ExpandableWrapper';
 import { DegradedFallback } from './DegradedFallback';
 import { mapToDegradedTable } from '../utils/degraded-projections';
 import { escapeHtml } from '../utils/escape-html';
+import { SANITIZE_PROFILES, sanitizeHtml } from '../utils/sanitize-html';
 import { useTelemetry } from '../context/MCPUITelemetryContext';
 import {
   DEFAULT_MCPUI_STRINGS,
@@ -62,6 +63,10 @@ export interface MapRendererProps {
    * data may set `allowHtmlPopups` to restore rich HTML popups. The
    * auto-generated popup (`titleField` / `fields`) is safe-by-construction
    * and unaffected either way.
+   *
+   * The same switch covers the two other strings Leaflet writes as HTML. By
+   * default layer names are escaped, and an attribution keeps only its text
+   * and links.
    */
   allowHtmlPopups?: boolean;
 }
@@ -187,6 +192,16 @@ export function buildPopupContent(
 export function popupSafeText(value: string | undefined, allowHtml = false): string | undefined {
   if (value == null) return undefined;
   return allowHtml ? value : escapeHtml(value);
+}
+
+/**
+ * Resolve an attribution string for Leaflet, which writes it as HTML. Credits
+ * legitimately carry links (OpenStreetMap requires one), so the default keeps
+ * text and `<a>` instead of escaping everything.
+ */
+export function attributionSafeHtml(value: string | undefined, allowHtml = false): string | undefined {
+  if (value == null) return undefined;
+  return allowHtml ? value : sanitizeHtml(value, SANITIZE_PROFILES.mapAttribution);
 }
 
 /** Bind a marker's tooltip + popup, escaping by default (see popupSafeText). */
@@ -359,7 +374,7 @@ export const MapRenderer: Component<MapRendererProps> = (props) => {
       const tileLayerUrl = p?.tileLayer || 'https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png';
       L.tileLayer(tileLayerUrl, {
         attribution:
-          p?.attribution ||
+          attributionSafeHtml(p?.attribution, htmlAllowed) ||
           '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors',
       }).addTo(mapInstance);
 
@@ -476,7 +491,7 @@ export const MapRenderer: Component<MapRendererProps> = (props) => {
               () => strings.locale
             );
 
-            overlays[layerDef.name] = geoLayer;
+            overlays[popupSafeText(String(layerDef.name), htmlAllowed)!] = geoLayer;
             allBoundsLayers.push(geoLayer);
 
             // Respect initial visibility
@@ -533,7 +548,7 @@ export const MapRenderer: Component<MapRendererProps> = (props) => {
 
             const pmLayer = (protomaps as any).leafletLayer({
               url: pmConfig.url,
-              attribution: pmConfig.attribution,
+              attribution: attributionSafeHtml(pmConfig.attribution, htmlAllowed),
               paintRules,
               labelRules,
               maxZoom: pmConfig.maxZoom,

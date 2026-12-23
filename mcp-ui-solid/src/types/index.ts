@@ -1374,7 +1374,8 @@ export interface ActionLifecycleCallbacks {
  * Iframe validation policy
  * - 'strict': Only allow domains in the default whitelist
  * - 'extend': Allow default whitelist + custom domains
- * - 'allow-all': Skip domain validation entirely (use with caution)
+ * - 'allow-all': Skip domain validation entirely (use with caution). Script
+ *   URLs (`javascript:`, `vbscript:`) are still refused.
  */
 export type IframePolicy = 'strict' | 'extend' | 'allow-all'
 
