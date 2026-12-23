@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
+import { MCPUIConfigProvider } from '../context/MCPUIConfigContext'
 import { cleanup, fireEvent, render, waitFor } from '@solidjs/testing-library'
 import { flush } from 'solid-js'
 import { FormRenderer } from './FormRenderer'
@@ -29,9 +30,9 @@ describe('form Solid 2 lifecycle', () => {
   it('cancels countdown after input and disposes its interval on unmount', () => {
     vi.useFakeTimers()
     const onSubmit = vi.fn()
-    const { getByRole, queryByText, unmount } = render(() => <FormRenderer component={form({
+    const { getByRole, queryByText, unmount } = render(() => <MCPUIConfigProvider config={{ allowAutoSubmit: true }}><FormRenderer component={form({
       autoSubmitDelay: 5000, fields: [{ name: 'city', type: 'text', label: 'City', required: true, prefill: 'Paris' }],
-    })} onSubmit={onSubmit} />)
+    })} onSubmit={onSubmit} /></MCPUIConfigProvider>)
     expect(queryByText('Submit in 5s...')).toBeTruthy()
     fireEvent.input(getByRole('textbox'), { target: { value: 'Lyon' } })
     flush()

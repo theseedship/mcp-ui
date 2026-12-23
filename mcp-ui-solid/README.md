@@ -549,7 +549,7 @@ Everything rolled up from the 4.x series is documented in the previous section b
       // No prefill — user must choose
     },
   ],
-  autoSubmitDelay: 3000, // optional countdown + toast when all prefilled
+  autoSubmitDelay: 3000, // countdown when all prefilled; needs MCPUIConfig.allowAutoSubmit
 }
 ```
 
@@ -1313,6 +1313,8 @@ as partial inline overrides.
 | `iframeCredentialless` | `'auto'` \| `'always'` \| `'never'` | `'auto'` | `'auto'`: the attribute on the `iframe` component when its host is **not** in `TRUSTED_IFRAME_DOMAINS` (+ `customTrustedIframeDomains`) — those frames already run without cookies. The video embed is excluded, since it has none of that sandboxing. `'always'`: every iframe, video and trusted hosts included — what a COEP host wants. `'never'`: none. |
 | `customTrustedIframeDomains` | `string[]` | `[]` | Hosts treated as trusted on top of `TRUSTED_IFRAME_DOMAINS`: no `credentialless`, and `allow-same-origin` in the sandbox. Subdomains of a listed host match. This only reclassifies a host the allow-list already accepts — pair it with `customIframeDomains` for anything else. |
 | `iframePolicy` | `'strict'` \| `'extend'` \| `'allow-all'` | `'strict'` | How `UIResourceRenderer` validates an `iframe` component's host. `'strict'` accepts `DEFAULT_IFRAME_DOMAINS` only; a host outside it is replaced by the validation card before any renderer runs. `'allow-all'` skips the host check. Frames load `http(s)` URLs only; `'allow-all'` accepts other schemes except script URLs (`javascript:`, `vbscript:`). |
+| `allowAutoSubmit` | `boolean` | `false` | Honour a form's `autoSubmitDelay`. Off, the prefilled form waits for the user to submit it. |
+| `previewEndpoints` | `string[]` | `[]` | Endpoints a scratchpad's `previewEndpoint` may target (same origin and path). The request is sent without a click and with cookies, so none is allowed by default. |
 | `customIframeDomains` | `string[]` | `[]` | Extra hosts the allow-list accepts when `iframePolicy` is `'extend'`. |
 | `iframeFallbackLink` | `'auto'` \| `'always'` \| `'never'` | `'auto'` | Whether an "open in a new tab" link (`strings.iframeOpenInNewTab`) shows under the embed. `'auto'` shows it only when the page is cross-origin isolated. `window.crossOriginIsolated` is read **after mount**, so SSR markup and hydration match. Note that flag needs COOP `same-origin` **and** COEP: a host that sends COEP alone blocks embeds while the flag is false, so it should set `'always'`. |
 

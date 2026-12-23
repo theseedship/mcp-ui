@@ -13,6 +13,7 @@ import { validateFormData } from '../services/validation'
 import { evaluateCondition } from '../hooks/useConditionalField'
 import { useFormPersistence } from '../hooks/useFormPersistence'
 import { useTelemetry } from '../context/MCPUITelemetryContext'
+import { useMCPUIConfig } from '../context/MCPUIConfigContext'
 import { formatMCPUIString, useMCPUIStrings } from '../context/MCPUIStringsContext'
 
 export interface FormRendererProps {
@@ -39,6 +40,7 @@ function getFieldDefault(type: FormFieldParams['type']): any {
 }
 
 export const FormRenderer: Component<FormRendererProps> = (props) => {
+  const hostConfig = useMCPUIConfig()
   const strings = useMCPUIStrings()
   /**
    * The end-user validation wording, read from the chrome strings and
@@ -92,6 +94,8 @@ export const FormRenderer: Component<FormRendererProps> = (props) => {
     }
   }
 
+  let formElement: HTMLFormElement | undefined
+
   const cancelCountdown = () => {
     clearCountdownTimer()
     setCountdown(null)
@@ -107,12 +111,12 @@ export const FormRenderer: Component<FormRendererProps> = (props) => {
   onCleanup(clearCountdownTimer)
 
   /**
-   * Check if all required fields have prefill values
+   * Check if all required fields have prefill values. Without any required
+   * field there is nothing to confirm, so the form is not ready by itself.
    */
   const allRequiredPrefilled = (): boolean => {
-    return params().fields
-      .filter((f) => f.required)
-      .every((f) => f.prefill != null)
+    const required = params().fields.filter((f) => f.required)
+    return required.length > 0 && required.every((f) => f.prefill != null)
   }
 
   // Initialize form data with default values, applying prefill (v4.2.0)
@@ -143,8 +147,8 @@ export const FormRenderer: Component<FormRendererProps> = (props) => {
   const clearPersisted = persistence.clearPersisted
 
   // Auto-submit countdown (v4.2.0)
-  createEffect(() => ({ delay: params().autoSubmitDelay, prefilled: allRequiredPrefilled(),
-    interacted: userInteracted(), id: props.component.id }), ({ delay, prefilled, interacted, id }) => {
+  createEffect(() => ({ delay: hostConfig.allowAutoSubmit ? params().autoSubmitDelay : undefined,
+    prefilled: allRequiredPrefilled(), interacted: userInteracted() }), ({ delay, prefilled, interacted }) => {
     if (!delay || !prefilled || interacted) return
 
     let remaining = Math.ceil(delay / 1000)
@@ -155,8 +159,7 @@ export const FormRenderer: Component<FormRendererProps> = (props) => {
       if (remaining <= 0) {
         cancelCountdown()
         // Trigger submit programmatically
-        const form = document.querySelector(`#form-${id}`) as HTMLFormElement | null
-        if (form) form.requestSubmit()
+        formElement?.requestSubmit()
       } else {
         setCountdown(remaining)
       }
@@ -266,7 +269,14 @@ export const FormRenderer: Component<FormRendererProps> = (props) => {
         </h3>
       </Show>
 
-      <form id={`form-${props.component.id}`} onSubmit={handleSubmit} novalidate>
+      <form
+        ref={(element) => {
+          formElement = element
+        }}
+        id={`form-${props.component.id}`}
+        onSubmit={handleSubmit}
+        novalidate
+      >
         {/* Proposal 3: prefill summary */}
         <Show when={params().fields.some((f) => f.prefill != null)}>
           {(() => {

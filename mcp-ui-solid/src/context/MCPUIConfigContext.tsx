@@ -150,6 +150,29 @@ export interface MCPUIConfigInput {
    * @since 6.22.0
    */
   chartZoom?: 'expanded' | 'always' | 'never'
+
+  /**
+   * Honour `autoSubmitDelay`: once every required field is prefilled, the form
+   * counts down and submits by itself.
+   *
+   * The payload picks the delay, the prefilled values and the tool to call, so
+   * a submission nobody clicked is the host's call. **Default `false`**: the
+   * form is shown prefilled and waits for the user.
+   *
+   * @since 8.5.1
+   */
+  allowAutoSubmit?: boolean
+
+  /**
+   * Endpoints a scratchpad's `previewEndpoint` may target, absolute or relative
+   * to the page. Origin and path must match; the query string is free.
+   *
+   * The preview request is sent without a click, with the user's cookies, to a
+   * URL found in the payload. **Default `[]`**: no preview request.
+   *
+   * @since 8.5.1
+   */
+  previewEndpoints?: string[]
 }
 
 /**
@@ -179,6 +202,8 @@ export const DEFAULT_MCPUI_CONFIG: MCPUIConfig = {
   customIframeDomains: [],
   iframeFallbackLink: 'auto',
   chartZoom: 'expanded',
+  allowAutoSubmit: false,
+  previewEndpoints: [],
 }
 
 /**
