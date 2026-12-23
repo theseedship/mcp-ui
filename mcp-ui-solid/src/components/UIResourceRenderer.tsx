@@ -2151,6 +2151,9 @@ export const UIResourceRenderer: Component<UIResourceRendererProps> = (props) =>
   </Switch>
 }
 
+const isComponentObject = (entry: unknown): entry is UIComponent =>
+  typeof entry === 'object' && entry !== null
+
 const LayoutResourceRenderer: Component<UIResourceRendererProps> = (props) => {
   const layout = () => {
     // Check if content is a UIComponent (non-composite) vs UILayout (composite)
@@ -2164,7 +2167,17 @@ const LayoutResourceRenderer: Component<UIResourceRendererProps> = (props) => {
         },
       } as UILayout
     }
-    return props.content as UILayout
+    const content = props.content as UILayout
+    const components: unknown = content.components
+    if (Array.isArray(components) && components.every(isComponentObject)) return content
+    // An entry that is not an object still gets its own validation card, so the
+    // rest of the layout renders and `onError` hears about it.
+    return {
+      ...content,
+      components: (Array.isArray(components) ? components : []).map((entry, index) =>
+        isComponentObject(entry) ? entry : ({ id: `invalid-component-${index}` } as UIComponent)
+      ),
+    }
   }
 
   const responsiveGrid = createResponsiveGrid()
