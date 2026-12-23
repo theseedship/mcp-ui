@@ -145,6 +145,84 @@ describe('useStreamingUI', () => {
     expect(api.components().map((c) => c.id)).toEqual(['c0', 'c1'])
   })
 
+  describe('framing and interruptions', () => {
+    const run = async (chunks: string[], options: Partial<UseStreamingUIOptions> = {}) => {
+      vi.stubGlobal('fetch', makeFetchStub([{ chunks }]))
+      const api = renderHook({ query: 'q', ...options })
+      // The stream starts on settle: idle only counts once the request is out.
+      await vi.waitFor(() => {
+        expect(fetch).toHaveBeenCalled()
+        expect(api.isStreaming()).toBe(false)
+      })
+      return api
+    }
+    const ids = (api: ReturnType<typeof useStreamingUI>) => api.components().map((c) => c.id)
+    const stream = sse('component', comp(0)) + sse('component', comp(1)) + sse('complete', completeMeta())
+
+    it.each([
+      ['between the event and data lines', [stream.slice(0, 17), stream.slice(17)]],
+      ['one character at a time', [...stream]],
+      ['with CRLF line ends', [stream.replaceAll('\n', '\r\n')]],
+      ['without a space after the colon', [stream.replace(/^(event|data): /gm, '$1:')]],
+    ])('receives every component when split %s', async (_name, chunks) => {
+      const api = await run(chunks)
+      expect(ids(api)).toEqual(['c0', 'c1'])
+      expect(api.metadata()).not.toBeNull()
+    })
+
+    it('shows what follows a missing sequence id once the stream completes', async () => {
+      const api = await run([
+        sse('component', comp(0)), sse('component', comp(3)), sse('component', comp(2)),
+        sse('complete', completeMeta()),
+      ])
+      expect(ids(api)).toEqual(['c0', 'c2', 'c3'])
+      expect(api.progress().receivedCount).toBe(3)
+    })
+
+    it('does not show a repeated sequence id twice', async () => {
+      const api = await run([
+        sse('component', comp(0)), sse('component', comp(0)), sse('complete', completeMeta()),
+      ])
+      expect(ids(api)).toEqual(['c0'])
+    })
+
+    it('shows components sent without a sequence id', async () => {
+      const unordered = { ...comp(7), sequenceId: undefined }
+      expect(ids(await run([sse('component', unordered), sse('complete', completeMeta())]))).toEqual(['c7'])
+    })
+
+    it('takes the position from the event when the component has none', async () => {
+      const component = { ...comp(0).component, position: undefined }
+      const position = { colStart: 3, colSpan: 4 }
+      const api = await run([
+        sse('component', { ...comp(0), component, position }),
+        sse('component', { ...comp(1), component: { ...component, id: 'c1' }, position: undefined }),
+        sse('complete', completeMeta()),
+      ])
+      expect(api.components().map((c) => c.position)).toEqual([position, { colStart: 1, colSpan: 12 }])
+    })
+
+    it('stops loading, keeps the components and reports a cut stream once', async () => {
+      const onError = vi.fn()
+      const onComplete = vi.fn()
+      const api = await run([sse('component', comp(0)), sse('component', comp(2))], { onError, onComplete })
+      expect(api.isLoading()).toBe(false)
+      expect(ids(api)).toEqual(['c0', 'c2'])
+      expect(api.error()).toMatchObject({ message: 'Stream connection failed', recoverable: false })
+      expect(onError).toHaveBeenCalledTimes(1)
+      expect(onComplete).not.toHaveBeenCalled()
+      expect(fetch).toHaveBeenCalledTimes(1)
+    })
+
+    it('reports a failed request whose body is not JSON', async () => {
+      const json = async () => { throw new SyntaxError('Unexpected token <') }
+      vi.stubGlobal('fetch', vi.fn(async () => ({ ok: false, json })))
+      const api = renderHook({ query: 'q' })
+      await vi.waitFor(() => expect(api.error()).not.toBeNull())
+      expect(api.error()?.message).toBe('Stream request failed')
+    })
+  })
+
   it('surfaces a non-recoverable error and does not reconnect', async () => {
     const onError = vi.fn()
     const fetchStub = makeFetchStub([

@@ -104,6 +104,7 @@ export const SCOPED_EXCLUSIONS: readonly PolicyScopedExclusion[] = [
       'validatePayloadSize',
       'validateIframeDomain',
       'validateComponent',
+      'checkComponent',
       'validateLayout',
     ],
     policy: 'P3',

@@ -392,6 +392,9 @@ export function validateGridPosition(position: UIComponent['position']): Validat
   };
 }
 
+const isRecord = (value: unknown): value is Record<string, unknown> =>
+  typeof value === 'object' && value !== null;
+
 /**
  * Validate chart component against resource limits
  */
@@ -416,6 +419,19 @@ export function validateChartComponent(
           path: 'params.data.datasets',
           message: 'Missing or invalid datasets array',
           code: 'MISSING_DATASETS',
+        },
+      ],
+    };
+  }
+  const brokenDataset = params.data.datasets.findIndex((dataset) => !isRecord(dataset));
+  if (brokenDataset !== -1) {
+    return {
+      valid: false,
+      errors: [
+        {
+          path: `params.data.datasets[${brokenDataset}]`,
+          message: 'Dataset must be an object',
+          code: 'INVALID_DATASET',
         },
       ],
     };
@@ -569,6 +585,27 @@ export function validateTableComponent(
       });
     }
   }
+
+  // Everything below reads these two arrays and their entries.
+  for (const key of ['columns', 'rows'] as const) {
+    if (!Array.isArray(params[key])) {
+      errors.push({
+        path: `params.${key}`,
+        message: `Missing or invalid ${key} array`,
+        code: key === 'rows' ? 'MISSING_ROWS' : 'MISSING_COLUMNS',
+      });
+      continue;
+    }
+    const broken = (params[key] as unknown[]).findIndex((entry) => !isRecord(entry));
+    if (broken !== -1) {
+      errors.push({
+        path: `params.${key}[${broken}]`,
+        message: `Table ${key === 'rows' ? 'row' : 'column'} must be an object`,
+        code: key === 'rows' ? 'INVALID_ROW' : 'INVALID_COLUMN',
+      });
+    }
+  }
+  if (errors.some((error) => error.code !== 'INVALID_PAGINATION')) return { valid: false, errors };
 
   // Validate row count
   if (params.rows.length > limits.maxTableRows) {
@@ -788,6 +825,9 @@ export function getIframeSandbox(
 /**
  * Validate entire component
  *
+ * Never throws: the renderer calls this outside the per-component error
+ * boundary, so an exception here would take the whole layout down with it.
+ *
  * @param component - The component to validate
  * @param options - Optional validation options (limits, iframePolicy, customIframeDomains)
  */
@@ -795,11 +835,22 @@ export function validateComponent(
   component: UIComponent,
   options?: ValidationOptions
 ): ValidationResult {
+  try {
+    return checkComponent(component, options);
+  } catch {
+    return {
+      valid: false,
+      errors: [{ path: 'params', message: 'Malformed component', code: 'MALFORMED_COMPONENT' }],
+    };
+  }
+}
+
+function checkComponent(component: UIComponent, options?: ValidationOptions): ValidationResult {
   const limits = options?.limits ?? DEFAULT_RESOURCE_LIMITS;
   const errors: ValidationResult['errors'] = [];
 
   // Guard: params must exist
-  if (!component.params) {
+  if (!component?.params) {
     return {
       valid: false,
       errors: [{ path: 'params', message: 'Missing component params', code: 'MISSING_PARAMS' }],
@@ -934,6 +985,15 @@ export function validateComponent(
 export function validateLayout(layout: UILayout, options?: ValidationOptions): ValidationResult {
   const errors: ValidationResult['errors'] = [];
 
+  if (!Array.isArray(layout?.components)) {
+    return {
+      valid: false,
+      errors: [
+        { path: 'components', message: 'Missing or invalid components array', code: 'MISSING_COMPONENTS' },
+      ],
+    };
+  }
+
   // Validate component count
   if (layout.components.length === 0) {
     errors.push({
@@ -965,7 +1025,7 @@ export function validateLayout(layout: UILayout, options?: ValidationOptions): V
   }
 
   // Validate grid configuration
-  if (layout.grid.columns !== 12) {
+  if (layout.grid?.columns !== 12) {
     errors.push({
       path: 'grid.columns',
       message: 'Grid must have 12 columns (Bootstrap-like)',
