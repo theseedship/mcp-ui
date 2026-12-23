@@ -47,6 +47,7 @@ import type {
 import { formatMCPUIString } from '../utils/format-string';
 // Runtime-free as well (v6.24.0): the missing-value rules shared with the renderers.
 import { PART_TO_WHOLE_CHART_TYPES } from '../utils/missing-value';
+import { gridInteger } from '../utils/grid-style';
 
 /**
  * All known ComponentType values — used to distinguish known-but-unvalidated
@@ -346,7 +347,12 @@ export function validateGridPosition(position: UIComponent['position']): Validat
     };
   }
 
-  if (position.colStart < 1 || position.colStart > 12) {
+  // An absent coordinate is auto-placed by the renderer; one that is present
+  // has to be a grid integer. Comparisons alone let any non-numeric string
+  // through, because they are all false on NaN.
+  const isMalformed = (value: unknown) => value !== undefined && gridInteger(value) === undefined;
+
+  if (isMalformed(position.colStart) || position.colStart > 12) {
     errors.push({
       path: 'position.colStart',
       message: 'Column start must be between 1 and 12',
@@ -354,7 +360,7 @@ export function validateGridPosition(position: UIComponent['position']): Validat
     });
   }
 
-  if (position.colSpan < 1 || position.colSpan > 12) {
+  if (isMalformed(position.colSpan) || position.colSpan > 12) {
     errors.push({
       path: 'position.colSpan',
       message: 'Column span must be between 1 and 12',
@@ -370,7 +376,7 @@ export function validateGridPosition(position: UIComponent['position']): Validat
     });
   }
 
-  if (position.rowStart !== undefined && position.rowStart < 1) {
+  if (isMalformed(position.rowStart)) {
     errors.push({
       path: 'position.rowStart',
       message: 'Row start must be >= 1',
@@ -378,7 +384,7 @@ export function validateGridPosition(position: UIComponent['position']): Validat
     });
   }
 
-  if (position.rowSpan !== undefined && position.rowSpan < 1) {
+  if (isMalformed(position.rowSpan)) {
     errors.push({
       path: 'position.rowSpan',
       message: 'Row span must be >= 1',
@@ -657,7 +663,29 @@ export function sanitizeString(input: string): string {
 }
 
 /**
+ * Scheme of `url`, resolved the way a browser resolves an `<iframe src>`.
+ * `undefined` when the URL cannot be parsed. A relative URL reads as `https:`.
+ */
+function frameProtocol(url: string): string | undefined {
+  try {
+    return new URL(url, 'https://mcp-ui.invalid/').protocol;
+  } catch {
+    return undefined;
+  }
+}
+
+/** Schemes whose URL is code: the frame would run it instead of loading a page. */
+const SCRIPT_PROTOCOLS = new Set(['javascript:', 'vbscript:']);
+
+const isWebProtocol = (protocol: string | undefined) =>
+  protocol === 'https:' || protocol === 'http:';
+
+/**
  * Validate iframe domain against whitelist
+ *
+ * The host alone does not identify a page: any scheme can be followed by
+ * `//host`. Only `http(s)` URLs are matched against the list, and script
+ * schemes are refused under every policy, `'allow-all'` included.
  *
  * @param url - The URL to validate
  * @param options - Optional validation options
@@ -668,7 +696,25 @@ export function validateIframeDomain(
   url: string,
   options?: { policy?: IframePolicy; customDomains?: string[] }
 ): ValidationResult {
-  // If allow-all, skip validation
+  const protocol = frameProtocol(url);
+  const schemeRefused =
+    options?.policy === 'allow-all'
+      ? protocol !== undefined && SCRIPT_PROTOCOLS.has(protocol)
+      : protocol !== undefined && !isWebProtocol(protocol);
+  if (schemeRefused) {
+    return {
+      valid: false,
+      errors: [
+        {
+          path: 'url',
+          message: `URL scheme not allowed: ${protocol}`,
+          code: 'URL_SCHEME_NOT_ALLOWED',
+        },
+      ],
+    };
+  }
+
+  // If allow-all, skip the domain check
   if (options?.policy === 'allow-all') {
     return { valid: true };
   }
@@ -734,7 +780,7 @@ export function validateIframeDomain(
  * the `credentialless` iframe attribute (an authenticated embed loaded
  * without its cookies only shows a login screen).
  *
- * An unparsable URL is never trusted.
+ * An unparsable URL, or one that is not `http(s)`, is never trusted.
  *
  * @param url - The iframe URL
  * @param options - Optional custom trusted domains, merged over the defaults
@@ -746,7 +792,8 @@ export function isTrustedIframeDomain(
   options?: { customTrustedDomains?: string[] }
 ): boolean {
   try {
-    const domain = new URL(url).hostname;
+    const { hostname: domain, protocol } = new URL(url);
+    if (!isWebProtocol(protocol)) return false;
     const trustedList = options?.customTrustedDomains
       ? [...TRUSTED_IFRAME_DOMAINS, ...options.customTrustedDomains]
       : TRUSTED_IFRAME_DOMAINS;
