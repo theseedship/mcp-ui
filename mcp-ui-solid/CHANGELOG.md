@@ -5,6 +5,41 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [8.5.1] - Safer defaults for payloads
+
+Security and robustness release; upgrading is recommended. Same Solid 2.0.6
+peers and dependencies as `8.5.0`.
+
+Defaults that change:
+
+- A form's `autoSubmitDelay` is honoured only with the new
+  `MCPUIConfig.allowAutoSubmit` (default `false`), and only when at least one
+  required field is prefilled. Otherwise the prefilled form waits for the user.
+- A scratchpad's `previewEndpoint` is fetched only when it matches the new
+  `MCPUIConfig.previewEndpoints` (default `[]`), with GET or POST. A blocked
+  request logs a console warning.
+- G6 `html` nodes use the default shape unless the host sets the new
+  `GraphRenderer` prop `allowHtmlNodes`.
+- `sanitizeHtml` uses the strict `resource` profile when none is given.
+
+Fixed:
+
+- Iframes: the host allow-list matches `http(s)` URLs only, and script URLs are
+  refused under `iframePolicy: 'allow-all'` too.
+- Layout and grid styles accept grid integers, plain CSS sizes and area names;
+  anything else falls back to the default. A layout without `grid` renders with
+  the default grid instead of throwing.
+- Maps escape layer names and keep only text and links in attributions. Table
+  cells use the locked-down cell profile on every path.
+- Streaming: events split across network reads, CRLF line ends and `data:`
+  without a space are no longer dropped. Components held behind a missing
+  sequence id are released when the stream completes, and a connection cut
+  before `complete` ends the loading state and reports an error.
+- `validateComponent` and `validateLayout` no longer throw: a malformed
+  component gets its own validation card instead of taking the layout down.
+- Scratchpad previews: obsolete requests are aborted, malformed previews are
+  ignored, and a preview pushed by the server replaces the fetched one.
+
 ## [8.5.0] - Solid 2.0.6 compatibility
 
 - Install this renderer with Solid and Web 2.0.6. Hosts on 2.0.4 should pin
