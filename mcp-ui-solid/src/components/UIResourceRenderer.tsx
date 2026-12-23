@@ -8,6 +8,7 @@ import { isServer } from "@solidjs/web";
 import { sanitizeHtml, canSanitizeHtml, SANITIZE_PROFILES } from '../utils/sanitize-html'
 import { escapeHtml } from '../utils/escape-html'
 import { safeUrl } from '../utils/safe-url'
+import { cssSize, gridContainerStyle, gridItemStyle } from '../utils/grid-style'
 import { SafeHtml } from './SafeHtml'
 import type { UIComponent, UILayout, RendererError, TableVirtualizeOptions } from '../types'
 import type { TableVirtualizerConfig, TableVirtualizerHandle } from '../utils/solid2-virtualizer'
@@ -635,8 +636,8 @@ export function renderCellValue(value: any, citationCtx?: CitationCtx, mathRende
     // Check for link-like objects: { url: "...", name/label/title: "..." }
     if (value.url) {
       const label = value.name || value.label || value.title || value.url
-      const sanitizedLabel = sanitizeHtml(String(label))
-      const sanitizedUrl = sanitizeHtml(String(value.url))
+      const sanitizedLabel = sanitizeHtml(String(label), SANITIZE_PROFILES.cellLink)
+      const sanitizedUrl = sanitizeHtml(String(value.url), SANITIZE_PROFILES.cellLink)
       const anchor = `<a href="${sanitizedUrl}" target="_blank" rel="noopener noreferrer" class="text-[color:var(--mcp-ui-accent,var(--color-blue-600))] dark:text-[color:var(--mcp-ui-accent,var(--color-blue-400))] hover:underline">${sanitizedLabel}</a>`
       // Re-sanitize the composed anchor: sanitizing the bare `url` string
       // leaves quotes and `javascript:` untouched, so a crafted value could
@@ -645,7 +646,7 @@ export function renderCellValue(value: any, citationCtx?: CitationCtx, mathRende
     }
     // Fallback: extract meaningful text from object properties
     if (value.name || value.label || value.title) {
-      return sanitizeHtml(String(value.name || value.label || value.title))
+      return sanitizeHtml(String(value.name || value.label || value.title), SANITIZE_PROFILES.cellHtml)
     }
     // Last resort: JSON stringify for debugging (better than [object Object]).
     // The result is bound into an `innerHTML` sink by the table renderers, so
@@ -733,7 +734,7 @@ export function renderCellValue(value: any, citationCtx?: CitationCtx, mathRende
   }
 
   // Plain text — sanitize to prevent XSS via innerHTML
-  return sanitizeHtml(strValue)
+  return sanitizeHtml(strValue, SANITIZE_PROFILES.cellHtml)
 }
 
 /**
@@ -1549,7 +1550,7 @@ function IframeRenderer(props: { component: UIComponent }) {
         src={params.url}
         title={params.title || strings.iframeTitle}
         class="w-full border-0 flex-1"
-        style={`height: ${params.height || '400px'}; min-height: 300px;`}
+        style={`height: ${cssSize(params.height, '400px')}; min-height: 300px;`}
         sandbox={getIframeSandbox(params.url, trustOptions())}
         // Solid 2 owns this standard boolean attribute in the web renderer.
         credentialless={
@@ -2179,21 +2180,11 @@ const LayoutResourceRenderer: Component<UIResourceRendererProps> = (props) => {
     }
   }
 
-  // Convert grid styles to CSS string
   const responsiveGrid = createResponsiveGrid()
-  const gridContainerStyle = () => {
-    const layoutData = layout()
-    return `display: grid; grid-template-columns: repeat(${responsiveGrid.stacked() ? 1 : layoutData.grid.columns}, minmax(0, 1fr)); gap: ${layoutData.grid.gap}`
-  }
-
-  // Convert component grid styles to CSS string
-  const getGridStyleString = (component: UIComponent) => {
-    // Defensive check for position field - default to full width
-    if (responsiveGrid.stacked() || !component.position) {
-      return 'grid-column: 1 / -1; grid-row: auto'
-    }
-    const { colStart, colSpan, rowStart, rowSpan = 1 } = component.position
-    return `grid-column: ${colStart} / span ${colSpan}; grid-row: ${rowStart ? `${rowStart} / span ${rowSpan}` : 'auto'}`
+  // `minRowHeight` stays out: this renderer has never applied it to a layout.
+  const containerStyle = () => {
+    const grid = layout().grid
+    return gridContainerStyle({ columns: grid?.columns, gap: grid?.gap }, responsiveGrid.stacked())
   }
 
   // Auto-footer logic (Phase 5.0)
@@ -2273,12 +2264,12 @@ const LayoutResourceRenderer: Component<UIResourceRendererProps> = (props) => {
           ? { 'data-mcp-ui-layout-id': outerKey() }
           : { 'data-mcp-ui-component-id': outerKey() })}
       >
-        <div ref={responsiveGrid.ref} class="grid gap-4" style={gridContainerStyle()} data-mcp-ui-grid data-mcp-ui-stacked={responsiveGrid.stacked() ? 'true' : 'false'}>
+        <div ref={responsiveGrid.ref} class="grid gap-4" style={containerStyle()} data-mcp-ui-grid data-mcp-ui-stacked={responsiveGrid.stacked() ? 'true' : 'false'}>
           <For each={layout().components}>
             {(component) => (
               <div
                 class="min-w-0"
-                style={getGridStyleString(component)}
+                style={gridItemStyle(component.position, responsiveGrid.stacked())}
                 data-mcp-ui-component-id={getUiResourceStableKey(component)}
               >
                 <ComponentRenderer component={component} onError={props.onError} errorMode={props.errorMode} toolbarVariant={props.toolbarVariant} allowQuickchartFallback={props.allowQuickchartFallback} />

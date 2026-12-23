@@ -109,6 +109,28 @@ function resolveLayout(params: GraphComponentParams): { type: string; [key: stri
 }
 
 /**
+ * Copy of a node or edge that cannot carry markup.
+ *
+ * G6's `html` node writes `style.innerHTML` into the host document. The spec
+ * leaves `type` and `style` open, so an untrusted payload could reach it: the
+ * `html` type falls back to the default shape and `innerHTML` is dropped. Every
+ * other type, including one the host registered in G6, goes through untouched.
+ */
+function withoutMarkup<T extends { type?: string; style?: Record<string, unknown> }>(datum: T): T {
+  const isHtml = datum?.type === 'html';
+  const hasMarkup = datum?.style != null && 'innerHTML' in datum.style;
+  if (!isHtml && !hasMarkup) return datum;
+
+  const safe = { ...datum };
+  if (isHtml) delete safe.type;
+  if (hasMarkup) {
+    safe.style = { ...datum.style };
+    delete safe.style.innerHTML;
+  }
+  return safe;
+}
+
+/**
  * Build the G6 v5 `Graph` constructor config from the component params.
  *
  * Pure (no DOM/lib side effects beyond reading `container`), so it can be
@@ -131,11 +153,15 @@ function resolveLayout(params: GraphComponentParams): { type: string; [key: stri
 export function buildGraphConfig(
   p: GraphComponentParams,
   container?: HTMLElement,
-  tokens: Record<string, string | undefined> = {}
+  tokens: Record<string, string | undefined> = {},
+  /** Trust `html` nodes. Host decision, see `GraphRendererProps.allowHtmlNodes`. */
+  allowHtmlNodes = false
 ): Record<string, unknown> {
   const config: Record<string, unknown> = {
     container,
-    data: { nodes: p.nodes, edges: p.edges ?? [] },
+    data: allowHtmlNodes
+      ? { nodes: p.nodes, edges: p.edges ?? [] }
+      : { nodes: p.nodes.map(withoutMarkup), edges: (p.edges ?? []).map(withoutMarkup) },
     layout: resolveLayout(p),
     behaviors: resolveBehaviors(p),
   };
@@ -296,6 +322,15 @@ export interface GraphRendererProps {
    * @see ExpandableWrapperProps.toolbarVariant
    */
   toolbarVariant?: 'hover' | 'always-visible';
+  /**
+   * Render G6 `html` nodes, whose `style.innerHTML` is written as raw HTML into
+   * the page. **Default `false`**: such nodes use the default shape instead.
+   *
+   * Like `MapRenderer`'s `allowHtmlPopups`, this is a host-level decision and
+   * never a payload field. `<UIResourceRenderer>` does not set it; a host
+   * rendering `<GraphRenderer>` directly with trusted data may.
+   */
+  allowHtmlNodes?: boolean;
   /** Localized visible label. Omit to keep the graph recenter action hidden. */
   recenterLabel?: string;
   /** Keep fitted labels legible, centering a node when the graph needs more space. */
@@ -500,7 +535,7 @@ export const GraphRenderer: Component<GraphRendererProps> = (props) => {
       const p = params();
       const componentId = props.component.id;
       let tokens = readThemeTokens(containerRef, GRAPH_THEME_TOKENS);
-      const config = buildGraphConfig(p, containerRef, tokens);
+      const config = buildGraphConfig(p, containerRef, tokens, props.allowHtmlNodes);
 
       graphInstance = new (Graph as any)(config);
       await graphInstance.render();
