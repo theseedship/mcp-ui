@@ -5,7 +5,7 @@
  * @experimental
  */
 
-import { Component, Show, For, Switch, Match, createSignal, createEffect, onCleanup, onSettled, untrack, deep } from 'solid-js'
+import { Component, Show, For, Switch, Match, createSignal, createMemo, createEffect, onCleanup, onSettled, untrack, deep } from 'solid-js'
 import type { ScratchpadState, ScratchpadSection, VerifiedTextContent, DataPreviewContent, MapSectionContent, AgentCardContent, SplitStepperContent, AgentHandoffContent, BriefingDiffContent } from '../types/chat-bus'
 import type { FormFieldParams, ChartComponentParams } from '../types'
 import { FormFieldRenderer } from './FormFieldRenderer'
@@ -17,6 +17,8 @@ import { AgentCard, AgentStatusBadge } from './AgentCard'
 import { SplitStepper } from './SplitStepper'
 import { AgentHandoff } from './AgentHandoff'
 import { BriefingDiff } from './BriefingDiff'
+import { useMCPUIConfig } from '../context/MCPUIConfigContext'
+import { isAllowedEndpoint, previewRequest, toPreview } from '../utils/scratchpad-preview'
 import { formatMCPUIString, useMCPUIStrings } from '../context/MCPUIStringsContext'
 
 export interface ScratchpadPanelProps {
@@ -74,14 +76,14 @@ const STATUS_BADGES: Record<
 
 export const ScratchpadPanel: Component<ScratchpadPanelProps> = (props) => {
   const strings = useMCPUIStrings()
+  const hostConfig = useMCPUIConfig()
   const [collapsed, setCollapsed] = createSignal(false)
   const [localPreview, setLocalPreview] = createSignal<ScratchpadState['preview']>(undefined)
   const [loadingAction, setLoadingAction] = createSignal<string | null>(null)
-  let previewTimer: ReturnType<typeof setTimeout> | null = null
   const badge = () => STATUS_BADGES[props.state.status] || STATUS_BADGES.loading
   const isClosable = () => props.closable !== false
   const isCollapsible = () => props.collapsible !== false
-  const preview = () => localPreview() || props.state.preview
+  const preview = createMemo(() => toPreview(localPreview() || props.state.preview))
   const hasFilters = () => Object.keys(props.state.filters || {}).length > 0
   const [eventCount, setEventCount] = createSignal(0)
   const [lastEvent, setLastEvent] = createSignal('')
@@ -177,29 +179,42 @@ export const ScratchpadPanel: Component<ScratchpadPanelProps> = (props) => {
     }
   })
 
+  // A preview pushed by the server replaces the last one fetched here.
+  createEffect(
+    () => props.state.preview,
+    () => {
+      setLocalPreview(undefined)
+    }
+  )
+
   // Preview auto-refresh when filters change
   createEffect(() => ({ endpoint: props.state.previewEndpoint, filters: deep(props.state.filters ?? {}),
-    method: props.state.previewMethod, headers: deep(props.state.previewHeaders ?? {}), debounce: props.state.previewDebounce }),
-    ({ endpoint, filters, method, headers, debounce }) => {
+    method: props.state.previewMethod, headers: deep(props.state.previewHeaders ?? {}), debounce: props.state.previewDebounce,
+    allowed: hostConfig.previewEndpoints }),
+    ({ endpoint, filters, method, headers, debounce, allowed }) => {
     if (!endpoint) return
     if (!filters || Object.keys(filters).length === 0) return
+    if (!isAllowedEndpoint(endpoint, allowed)) {
+      console.warn(`[ScratchpadPanel] Preview request to "${endpoint}" not sent: add it to MCPUIConfig.previewEndpoints to allow it.`)
+      return
+    }
+    const request = previewRequest(endpoint, method, headers, filters)
+    if (!request) return
 
-    if (previewTimer) clearTimeout(previewTimer)
-    previewTimer = setTimeout(async () => {
+    const controller = new AbortController()
+    const timer = setTimeout(async () => {
       try {
-        const res = await fetch(endpoint, {
-          method: method || 'POST',
-          headers: { 'Content-Type': 'application/json', ...headers },
-          credentials: 'include',
-          body: JSON.stringify({ filters }),
-        })
-        if (res.ok) setLocalPreview(await res.json())
+        const res = await fetch(request[0], { ...request[1], signal: controller.signal })
+        const body = res.ok ? toPreview(await res.json()) : undefined
+        if (body && !controller.signal.aborted) setLocalPreview(body)
       } catch { /* ignore */ }
     }, debounce || 500)
-    return () => { if (previewTimer) clearTimeout(previewTimer) }
+    // Newer filters, or an unmount, make this answer obsolete.
+    return () => {
+      clearTimeout(timer)
+      controller.abort()
+    }
   })
-
-  onCleanup(() => { if (previewTimer) clearTimeout(previewTimer) })
 
   return (
     <div
@@ -626,13 +641,14 @@ const EmbeddedFormSection: Component<{
 
   onCleanup(clearCountdownTimer)
 
-  createEffect(() => ({ delay: config().autoSubmitDelay, interacted: userInteracted(),
-    fields: deep(config().fields), sectionId: props.sectionId }), ({ delay, interacted, fields, sectionId }) => {
+  const hostConfig = useMCPUIConfig()
+  let formElement: HTMLFormElement | undefined
+
+  createEffect(() => ({ delay: hostConfig.allowAutoSubmit ? config().autoSubmitDelay : undefined,
+    interacted: userInteracted(), fields: deep(config().fields) }), ({ delay, interacted, fields }) => {
     if (!delay || interacted) return
-    const allRequiredPrefilled = fields
-      .filter((f: any) => f.required)
-      .every((f: any) => f.prefill != null)
-    if (!allRequiredPrefilled) return
+    const required = fields.filter((f: any) => f.required)
+    if (required.length === 0 || !required.every((f: any) => f.prefill != null)) return
 
     let remaining = Math.ceil(delay / 1000)
     setCountdown(remaining)
@@ -640,8 +656,7 @@ const EmbeddedFormSection: Component<{
       remaining--
       if (remaining <= 0) {
         cancelCountdown()
-        const form = document.querySelector(`#scratchpad-form-${sectionId}`) as HTMLFormElement | null
-        if (form) form.requestSubmit()
+        formElement?.requestSubmit()
       } else {
         setCountdown(remaining)
       }
@@ -739,7 +754,7 @@ const EmbeddedFormSection: Component<{
           class="text-[color:var(--mcp-ui-fg-subtle,var(--color-gray-400,#9ca3af))] hover:text-[color:var(--mcp-ui-fg-muted,var(--color-gray-600,#4b5563))] dark:hover:text-[color:var(--mcp-ui-fg,var(--color-gray-300,#d1d5db))]">&times;</button>
       </div>
     }>
-    <form id={`scratchpad-form-${props.sectionId}`} onSubmit={handleSubmit} class="flex flex-col gap-3">
+    <form ref={(element) => { formElement = element }} id={`scratchpad-form-${props.sectionId}`} onSubmit={handleSubmit} class="flex flex-col gap-3">
       {/* Proposal 3: prefill summary */}
       <Show when={prefillSummary().prefilled > 0}>
         <p class="text-xs text-[color:var(--mcp-ui-fg-muted,var(--color-gray-500,#6b7280))] dark:text-[color:var(--mcp-ui-fg-subtle,var(--color-gray-400,#9ca3af))]">

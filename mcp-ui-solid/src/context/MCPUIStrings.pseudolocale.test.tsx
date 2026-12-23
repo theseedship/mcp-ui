@@ -12,6 +12,7 @@ import { flush } from 'solid-js'
  * citing its policy item (P1…P8).
  */
 
+import { MCPUIConfigProvider } from './MCPUIConfigContext'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { cleanup, fireEvent, render, waitFor } from '@solidjs/testing-library'
 import type { JSX } from "@solidjs/web";
@@ -591,7 +592,7 @@ describe('pseudo-locale — FormRenderer', () => {
   })
 
   it('two prefilled fields with an auto-submit countdown', () => {
-    const { container } = withPseudo(() => <FormRenderer component={form(2, { autoSubmitDelay: 5000 })} />)
+    const { container } = withPseudo(() => <MCPUIConfigProvider config={{ allowAutoSubmit: true }}><FormRenderer component={form(2, { autoSubmitDelay: 5000 })} /></MCPUIConfigProvider>)
     expect(container.textContent).toContain('⟦formPrefilledMany')
     expectNoLeaks()
   })

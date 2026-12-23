@@ -629,7 +629,11 @@ describe('sweep — FormRenderer auto-submit countdown', () => {
     })
 
   it('localizes the countdown template', () => {
-    const ui = () => <FormRenderer component={form()} />
+    const ui = () => (
+      <MCPUIConfigProvider config={{ allowAutoSubmit: true }}>
+        <FormRenderer component={form()} />
+      </MCPUIConfigProvider>
+    )
     const { withProvider, withDefaults } = renderBoth(
       { formSubmitCountdown: 'Envoi de « {label} » dans {seconds} s…', submit: 'Envoyer' },
       ui
@@ -764,17 +768,21 @@ describe('sweep — ScratchpadPanel', () => {
 
   it('ships English "Edit" on the collapsed auto-submit form (was French "Modifier")', () => {
     const ui = () => (
-      <ScratchpadPanel
-        state={state({
-          id: 'form1',
-          title: 'Form',
-          type: 'form',
-          content: {
-            fields: [{ name: 'city', type: 'text', label: 'City', prefill: 'Paris' }],
-            autoSubmitDelay: 5000,
-          },
-        })}
-      />
+      <MCPUIConfigProvider config={{ allowAutoSubmit: true }}>
+        <ScratchpadPanel
+          state={state({
+            id: 'form1',
+            title: 'Form',
+            type: 'form',
+            content: {
+              fields: [
+                { name: 'city', type: 'text', label: 'City', required: true, prefill: 'Paris' },
+              ],
+              autoSubmitDelay: 5000,
+            },
+          })}
+        />
+      </MCPUIConfigProvider>
     )
     const { withProvider, withDefaults } = renderBoth({ scratchpadEdit: 'Modifier' }, ui)
 
